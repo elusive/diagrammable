@@ -197,6 +197,15 @@ pre code {
     padding: 0.5rem;
     align-items: start;
     justify-content: start;
+    position: relative;
+    overflow: hidden;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+}
+
+.preview-container.grabbing {
+    cursor: grabbing;
 }
 
 .preview-container > svg {
