@@ -36,17 +36,17 @@ npm install
 npm run dev
 ```
 
-| Command              | What it does                                                |
-| -------------------- | ----------------------------------------------------------- |
-| `npm run dev`        | Run the app with hot reload                                 |
-| `npm start`          | Run the production build                                    |
-| `npm run build`      | Build main, preload and renderer into `out/`                |
-| `npm run lint`       | ESLint (reports problems, changes nothing)                  |
-| `npm run lint:fix`   | ESLint with automatic fixes                                 |
-| `npm run format`     | Format with Prettier (`format:check` only checks)           |
-| `npm test`           | Unit and component tests (Vitest, Testing Library)          |
-| `npm run test:e2e`   | Build, then launch the real app with Playwright and drive it |
-| `npm run build:win`  | Build and package a Windows installer                       |
+| Command             | What it does                                                 |
+| ------------------- | ------------------------------------------------------------ |
+| `npm run dev`       | Run the app with hot reload                                  |
+| `npm start`         | Run the production build                                     |
+| `npm run build`     | Build main, preload and renderer into `out/`                 |
+| `npm run lint`      | ESLint (reports problems, changes nothing)                   |
+| `npm run lint:fix`  | ESLint with automatic fixes                                  |
+| `npm run format`    | Format with Prettier (`format:check` only checks)            |
+| `npm test`          | Unit and component tests (Vitest, Testing Library)           |
+| `npm run test:e2e`  | Build, then launch the real app with Playwright and drive it |
+| `npm run build:win` | Build and package a Windows installer                        |
 
 On a headless Linux machine run the smoke test as `xvfb-run npx playwright test` after a build.
 
