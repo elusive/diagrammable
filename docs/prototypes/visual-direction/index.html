@@ -1,0 +1,86 @@
+<!doctype html><html><head><meta charset="utf-8"><title>PROTOTYPE – Diagrammable visual direction (throwaway)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- PROTOTYPE: three structurally different layouts for the Diagrammable editor. Switch with ←/→ or ?variant=A|B|C. Static mock data only; nothing is wired. -->
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,Segoe UI,sans-serif;height:100vh;overflow:hidden}
+.mono{font:12.5px/1.6 ui-monospace,Consolas,monospace}
+svg text{font:12px system-ui}
+.v{display:none;height:100vh}.v.on{display:flex}
+button{font:inherit;cursor:pointer}
+#sw{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#111;color:#fff;border-radius:99px;padding:6px 10px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px #0006;z-index:9;font-size:13px}
+#sw button{background:#333;color:#fff;border:0;border-radius:50%;width:26px;height:26px}
+.lock{display:inline-flex;align-items:center;gap:6px}
+.dot{flex:none;width:8px;height:8px;border-radius:50%;background:#2fb344;display:inline-block}
+/* A: Document workbench — light, two panes + export drawer */
+#A{flex-direction:column;background:#f4f5f7;color:#1c2330}
+#A header{height:52px;background:#fff;border-bottom:1px solid #dfe3ea;display:flex;align-items:center;padding:0 16px;gap:14px}
+#A .logo{font-weight:700;color:#2b5fd9;font-size:16px}
+#A .tabs{display:flex;gap:2px;margin-left:12px}#A .tabs span{padding:6px 12px;border-radius:6px 6px 0 0;background:#eceff4}#A .tabs .a{background:#f4f5f7;font-weight:600}
+#A .pill{margin-left:auto;background:#e8f7ec;color:#17692b;border-radius:99px;padding:4px 12px;font-size:12.5px}
+#A main{flex:1;display:grid;grid-template-columns:360px 1fr 300px;gap:12px;padding:12px;min-height:0}
+#A .card{background:#fff;border:1px solid #dfe3ea;border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+#A .card h4{margin:0;padding:10px 14px;border-bottom:1px solid #eef0f4;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#5b6678}
+#A pre{margin:0;padding:14px;flex:1;background:#fbfcfe}
+#A .canvas{flex:1;display:grid;place-items:center;background:radial-gradient(#dfe3ea 1px,transparent 1px) 0 0/16px 16px}
+#A .btn{display:block;width:calc(100% - 28px);margin:8px 14px;padding:9px;border-radius:8px;border:1px solid #cfd6e2;background:#fff;text-align:left}
+#A .btn.p{background:#2b5fd9;color:#fff;border-color:#2b5fd9}
+#A .alt{margin:8px 14px;padding:10px;background:#f4f5f7;border-radius:8px;font-size:12px;color:#5b6678}
+/* B: Focus canvas — dark, full-bleed diagram, floating editor + command bar */
+#B{background:#0e1117;color:#d7dce5;position:relative}
+#B .stage{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(#1c2230 1px,transparent 1px) 0 0/22px 22px}
+#B .top{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#161b26e6;border:1px solid #262e3f;border-radius:12px;padding:8px 14px;display:flex;gap:16px;align-items:center;backdrop-filter:blur(8px)}
+#B .top kbd{background:#262e3f;border-radius:5px;padding:1px 6px;font-size:11px}
+#B .drawer{position:absolute;left:16px;top:70px;bottom:70px;width:340px;background:#161b26ee;border:1px solid #262e3f;border-radius:14px;padding:14px;display:flex;flex-direction:column}
+#B .drawer pre{margin:0;flex:1;color:#9fe0b6}
+#B .export{position:absolute;right:16px;bottom:70px;background:#161b26ee;border:1px solid #262e3f;border-radius:14px;padding:12px;display:flex;gap:8px;align-items:center}
+#B .export button{background:#262e3f;color:#d7dce5;border:0;border-radius:8px;padding:8px 12px}#B .export .p{background:#5b8cff;color:#04122e}
+#B .foot{position:absolute;right:16px;top:18px;color:#6ee7a0;font-size:12.5px}
+/* C: Trust dossier — sidebar nav, paper-like, privacy ledger front and centre */
+#C{background:#f7f3ea;color:#2a2620;font-family:Georgia,serif}
+#C nav{width:210px;background:#1f2a24;color:#e9e4d6;padding:18px 14px;display:flex;flex-direction:column;gap:6px;font-family:system-ui}
+#C nav b{font-size:17px;margin-bottom:12px;display:block;color:#fff}
+#C nav span{padding:8px 10px;border-radius:7px}#C nav .a{background:#2f3f36}
+#C nav .ledger{margin-top:auto;background:#162019;border-radius:10px;padding:12px;font-size:12px;line-height:1.7}
+#C .body{flex:1;display:flex;flex-direction:column;min-width:0}
+#C .bar{padding:14px 22px;border-bottom:1px solid #ddd5c2;display:flex;gap:12px;align-items:center;font-family:system-ui}
+#C .bar h2{margin:0;font-family:Georgia,serif;font-size:20px}
+#C .bar .s{margin-left:auto;display:flex;gap:8px}#C .bar button{border:1px solid #c9bfa6;background:#fffdf7;border-radius:6px;padding:7px 12px}
+#C .split{flex:1;display:grid;grid-template-rows:1fr 220px;min-height:0}
+#C .page{margin:18px auto;background:#fff;box-shadow:0 2px 14px #0002;width:min(760px,90%);padding:20px;display:grid;place-items:center}
+#C .src{border-top:1px solid #ddd5c2;background:#fffdf7;padding:10px 22px;font-family:ui-monospace,monospace;display:grid;grid-template-columns:1fr 1fr;gap:20px;overflow:hidden}
+#C .src h5{margin:0 0 6px;font:600 11px system-ui;letter-spacing:.08em;text-transform:uppercase;color:#7a705a}
+</style></head><body>
+<template id="dia"><svg viewBox="0 0 440 250" width="440" height="250">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g stroke="currentColor" fill="none" stroke-width="1.6" color="#5b6678"><rect x="10" y="100" width="100" height="44" rx="8" fill="#e6edff"/><path d="M110 122H170" marker-end="url(#ar)"/>
+<path d="M170 122l45-36l45 36l-45 36z" fill="#fff6dd"/><path d="M260 122H320" marker-end="url(#ar)"/><path d="M215 158V205" marker-end="url(#ar)"/>
+<rect x="320" y="100" width="110" height="44" rx="8" fill="#dff5e6"/><rect x="165" y="205" width="100" height="40" rx="8" fill="#fde3e3"/></g>
+<g text-anchor="middle" fill="#1c2330"><text x="60" y="126">Requirement</text><text x="215" y="126">Verified?</text><text x="375" y="126">Release</text><text x="215" y="230">Rework</text><text x="290" y="114" font-size="11">yes</text><text x="228" y="185" font-size="11">no</text></g></svg></template>
+<div id="A" class="v"><header><span class="logo">Diagrammable</span><div class="tabs"><span class="a">hazard-flow.mmd</span><span>sw-arch.mmd</span><span>+</span></div><span class="pill">● Local only · no network</span></header>
+<main><div class="card"><h4>Definition</h4><pre class="mono">flowchart LR
+  R[Requirement] --> V{Verified?}
+  V -- yes --> D[Release]
+  V -- no --> W[Rework]</pre></div>
+<div class="card"><h4>Preview</h4><div class="canvas" data-d></div></div>
+<div class="card"><h4>Export to document</h4><button class="btn p">Copy image for Word</button><button class="btn">Save PNG…</button><button class="btn">Save SVG…</button><button class="btn">Insert into .docx…</button>
+<div class="alt"><b>Alt text embedded</b><br>flowchart LR; R[Requirement] --> V{Verified?}…<br><br>Paste it back anytime to edit.</div></div></main></div>
+<div id="B" class="v"><div class="stage" data-d></div>
+<div class="top"><b>Diagrammable</b><span>hazard-flow</span><span><kbd>Ctrl</kbd> <kbd>K</kbd> commands</span></div><div class="foot">● 0 network requests</div>
+<div class="drawer"><div style="font-size:12px;color:#7f8aa3;margin-bottom:8px">DEFINITION  ·  flowchart</div><pre class="mono">flowchart LR
+  R[Requirement] --> V{Verified?}
+  V -- yes --> D[Release]
+  V -- no --> W[Rework]</pre><div style="font-size:12px;color:#7f8aa3">Autosaved locally 12:04</div></div>
+<div class="export"><button>Copy for Word</button><button>PNG</button><button>SVG</button><button class="p">Export…</button></div></div>
+<div id="C" class="v"><nav><b>Diagrammable</b><span class="a">Diagram</span><span>Library</span><span>Templates</span><span>Export history</span><span>Settings</span>
+<div class="ledger"><span class="dot"></span> Data stays on this device<br>Network requests: <b>0</b><br>Telemetry: none<br>Account: none</div></nav>
+<div class="body"><div class="bar"><h2>Hazard analysis flow</h2><div class="s"><button>Paste definition</button><button>Export for Word…</button></div></div>
+<div class="split"><div class="page" data-d></div><div class="src"><div><h5>Definition</h5><div class="mono">flowchart LR<br>R[Requirement] --> V{Verified?}<br>V -- yes --> D[Release]<br>V -- no --> W[Rework]</div></div><div><h5>Embedded as alt text</h5><div class="mono" style="color:#7a705a">“flowchart LR R[Requirement] --> V{Verified?} V -- yes --> D[Release] V -- no --> W[Rework]”<br><br>Round-trip: open this image's alt text here to keep editing.</div></div></div></div></div></div>
+<div id="sw"><button id="p">←</button><span id="lab"></span><button id="n">→</button></div>
+<script>
+const names={A:'Document workbench',B:'Focus canvas',C:'Trust dossier'},keys=Object.keys(names);
+document.querySelectorAll('[data-d]').forEach((e,i)=>{const h=document.getElementById('dia').innerHTML.replaceAll('url(#ar)','url(#ar'+i+')').replace('id="ar"','id="ar'+i+'"');e.innerHTML=h});
+function show(k){if(!names[k])k='A';keys.forEach(x=>document.getElementById(x).classList.toggle('on',x==k));
+document.getElementById('lab').textContent=k+' ('+names[k]+')';const u=new URL(location);u.searchParams.set('variant',k);history.replaceState(null,'',u)}
+const cur=()=>new URL(location).searchParams.get('variant')||'A',step=d=>show(keys[(keys.indexOf(cur())+d+3)%3]);
+p.onclick=()=>step(-1);n.onclick=()=>step(1);addEventListener('keydown',e=>{if(e.key=='ArrowLeft')step(-1);if(e.key=='ArrowRight')step(1)});show(cur());
+</script></body></html>
