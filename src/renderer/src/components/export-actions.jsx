@@ -5,6 +5,7 @@ import moment from 'moment'
 import Constants from '../constants'
 import { GlobalContext } from '../context/GlobalContext'
 import { ExportCard } from './styled'
+import { panBy, zoomBy, reset } from './pan-zoom'
 import { CopyIcon, ImageIcon } from '@primer/octicons-react'
 import {
     ChevronLeftIcon,
@@ -111,37 +112,10 @@ const ExportsContainer = (props) => {
         exportDiagramToImage(evt, clipboardExporter)
     }
 
-    /*  ZOOM & PAN Functions
-     */
-    const ZOOM_MIN = 0.5
-    const ZOOM_MAX = 8
-
-    let zoomLevel = 1
-    const translate = { x: 0, y: 0 }
-
-    const reset = () => {
-        zoomLevel = 1
-        translate.x = 0
-        translate.y = 0
-        transformSvg(zoomLevel, translate.x, translate.y)
-    }
-
-    const doMove = (vertical, horizonal) => {
-        translate.y += vertical
-        translate.x += horizonal
-        transformSvg(zoomLevel, translate.x, translate.y)
-    }
-
-    const doZoom = (value) => {
-        zoomLevel += value
-        zoomLevel = Math.min(Math.max(ZOOM_MIN, zoomLevel), ZOOM_MAX)
-        transformSvg(zoomLevel, translate.x, translate.y)
-    }
-
-    const transformSvg = (zoom, x, y) => {
-        const svg = document.getElementById(Constants.SvgId)
-        svg.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`
-    }
+    // zoom & pan state is shared with the preview, see pan-zoom.js
+    const resetView = () => reset()
+    const doMove = (vertical, horizontal) => panBy(horizontal, vertical)
+    const doZoom = (value) => zoomBy(1 + value)
 
     return (
         <React.Fragment>
@@ -162,7 +136,7 @@ const ExportsContainer = (props) => {
                         >
                             <ZoomOutIcon />
                         </button>
-                        <button className="btn button reset" aria-label="Reset" onClick={reset}>
+                        <button className="btn button reset" aria-label="Reset" onClick={resetView}>
                             <SyncIcon />
                         </button>
                         <button
