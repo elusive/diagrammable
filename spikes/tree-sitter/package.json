@@ -1,0 +1,23 @@
+{
+  "name": "diagrammable-tree-sitter-spike",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Throwaway spike for issue #54: tree-sitter WASM in Electron, offline, five languages",
+  "main": "src/electron-main.cjs",
+  "scripts": {
+    "copy-wasm": "node scripts/copy-wasm.cjs",
+    "test:node": "node src/run-node.cjs",
+    "test:electron": "electron --no-sandbox src/electron-main.cjs"
+  },
+  "dependencies": {
+    "tree-sitter-c-sharp": "0.25.1",
+    "tree-sitter-go": "0.25.0",
+    "tree-sitter-javascript": "0.25.0",
+    "tree-sitter-python": "0.25.0",
+    "tree-sitter-typescript": "0.23.2",
+    "web-tree-sitter": "0.27.3"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11"
+  }
+}
