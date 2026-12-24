@@ -1,99 +1,66 @@
 ![diagrammable logo](src/renderer/src/assets/diagrammable_title.png)
 
-[![.github/workflows/electron.js.yml](https://github.com/elusive/diagrammable/actions/workflows/electron.js.yml/badge.svg?branch=main)](https://github.com/elusive/diagrammable/actions/workflows/electron.js.yml)
+[![Electron CI](https://github.com/elusive/diagrammable/actions/workflows/electron.js.yml/badge.svg?branch=main)](https://github.com/elusive/diagrammable/actions/workflows/electron.js.yml)
 
-# Getting Started with Diagrammable
+# Diagrammable
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app). The main 
-supporting library is [MermaidJs](https://mermaid-js.github.io/mermaid/#/) which helps provide the rendering
-of the diagrams from the declared definition. The goal of the application is to provide a standalone implementation
-of an editor with supportive features, for diagrams used in software development documentation. 
+A desktop editor for [Mermaid](https://mermaid.js.org/) diagrams. You write the diagram as text, see
+it drawn beside the text, and export it as an image. Diagrams stay on your machine: the app makes no
+network requests.
 
-### The Problem to Solve
-Often times when documenting a large software project there can be multiple architecture and detailed design
-documents, each having its own set of diagrams. The original diagrams are often not available when the time 
-comes to update or edit the document. The developer must then rebuild the diagram from scratch in order to
-keep the document up to date (e.g. add a new class to a data model). There is also the parallel issue of what
-tool was used to create the diagram as most developers have their own preferences and toolsets. 
+## The idea
 
-### The Solution
-The solution to these issues lies in using declarative syntax to define the diagrams in a document. This definiation
-can then be saved as *alt text* within the document as a property on the image. Therefore when a change is needed
-later in the life of the document the *alt text* contains the definition of the diagram. The user can easily copy
-and paste the definition syntax into Diagrammable and the diagram is rendered and ready to edit. No need to find 
-the original diagram files and/or download and install the original tool. 
+Documents often outlive the tool that drew their diagrams. Diagrammable keeps a diagram as a short
+text definition, so it can be diffed and versioned like code, and so the definition can travel with
+the image (for example in its alt text) and be reopened and edited later.
 
-## Supported Diagrams
-The large amount of diagrams supported by Diagrammable should make using it for any software document a fairly easy choice. Here is a list of the supported diagrams:
+## Privacy and security
 
-> 1. Flowchart
-> 2. Sequence Diagram
-> 3. Class Diagram
-> 4. State Diagram
-> 5. Entity Relationship Diagram
-> 6. Use Case Diagram
-> 7. Gant Chart
-> 8. Pie Chart
-> 9. Requirements Diagram
+- The app makes **no network requests**. Everything it needs (scripts, styles, icons, Mermaid) is
+  bundled. The main process cancels and counts any request that is attempted, and the smoke test
+  checks that a normal session blocks none.
+- The window runs with Electron's sandbox and context isolation on, no Node.js in the page, and a
+  strict content security policy. The only things the page can ask the main process for are
+  listed in `src/preload/index.js`.
+- Mermaid runs at its `strict` security level, and its output is sanitised before it is shown.
+- Links open in your own browser, and only `http` and `https` links are passed on.
 
+## Developing
 
-## Running Diagrammable
-In order to run the application locally you can simply install it from the artifacts (choose correct one for your pc) on the [Releases]() page. 
-
-
-## Reviewing or Contributing
-If you wish to run from source or develop and contribute to the application you can follow these steps:
-
-1. Install required stack:
-    - Node most recent LTS version
-    - NPM (installed with Node) or Yarn (installed separately)
-    - Text editor of your choice
-
-2. Clone the repository locally:    
-    `git clone git@github.com:elusive/diagrammable.git`
-
-3. Open the folder in Visual Studio Code or Neovim or similar in order to view the source tree and the source code organization. The code itself is in the `src` directory, while the static assets are in the `public` directory.
-
-4. Run the application in developer mode:
-    ```
-    npm install    # installs the dependencies from NPM
-    npm start      # will run app in a browser window <https://localhost:4000>
-    # or
-    npm run dev        # will run the app in Electron (and open dev tools)
-    ```
-
-5. Once there are tests to run you can execute the tests using this command:
-    `npm run test`
-
-## Electron Integration
-Electron is an instance of the Chromium browser and Nodejs running in a single process. This allows the use of a web app and a server backend (Node) together in the same application, locally on your desktop. The electron window hosts the web application instance and behaves just like a typical software window.
-
-The process of compiling and packaging the application has been somewhat simplified by the use of the NPM scripts (or Yarn). In order to produce the artifacts for installing the application and its Electron host, you can follow these steps:
-
-
-## Development
-
-### Install
+You need Node.js 22.12 or newer (or 20.19+) and npm.
 
 ```bash
-$ npm install
+git clone https://github.com/elusive/diagrammable.git
+cd diagrammable
+npm install
+npm run dev
 ```
 
-### Local Server
+| Command              | What it does                                                |
+| -------------------- | ----------------------------------------------------------- |
+| `npm run dev`        | Run the app with hot reload                                 |
+| `npm start`          | Run the production build                                    |
+| `npm run build`      | Build main, preload and renderer into `out/`                |
+| `npm run lint`       | ESLint (reports problems, changes nothing)                  |
+| `npm run lint:fix`   | ESLint with automatic fixes                                 |
+| `npm run format`     | Format with Prettier (`format:check` only checks)           |
+| `npm test`           | Unit and component tests (Vitest, Testing Library)          |
+| `npm run test:e2e`   | Build, then launch the real app with Playwright and drive it |
+| `npm run build:win`  | Build and package a Windows installer                       |
 
-```bash
-$ npm run dev
+On a headless Linux machine run the smoke test as `xvfb-run npx playwright test` after a build.
+
+### Layout
+
+```
+src/main/       Electron main process: window, network guard, external links
+src/preload/    The narrow API exposed to the page (contextBridge)
+src/shared/     Constants used by both (IPC channel names)
+src/renderer/   React app (Vite), including the Mermaid wrapper in src/services
+test/e2e/       Playwright smoke test against the built app
 ```
 
-### Build
+## Supported diagrams
 
-```bash
-# For windows
-$ npm run build:win
-
-# For macOS
-$ npm run build:mac
-
-# For Linux
-$ npm run build:linux
-```
+Flowchart, sequence, class, state, entity relationship, Gantt, pie and user journey diagrams are
+offered as starting points. Any diagram type the bundled Mermaid version supports can be typed in.

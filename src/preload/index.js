@@ -1,20 +1,14 @@
-import { contextBridge } from 'electron'
-import { electronAPI } from '@electron-toolkit/preload'
+import { contextBridge, ipcRenderer } from 'electron';
+import { Channels } from '../shared/ipc-channels';
 
-// Custom APIs for renderer
-const api = {}
+// The whole surface the renderer can reach the main process through. Add entries here only
+// with a matching handler (and argument validation) in the main process, and a typing in
+// index.d.ts. Never expose `ipcRenderer` or any generic send/invoke function.
+const api = Object.freeze({
+    /** Opens an http(s) link in the user's browser. Resolves to false if the URL was refused. */
+    openExternal: (url) => ipcRenderer.invoke(Channels.OPEN_EXTERNAL, String(url)),
+    /** Number of network requests the app has blocked this session. Should always be 0. */
+    getBlockedRequestCount: () => ipcRenderer.invoke(Channels.BLOCKED_REQUEST_COUNT),
+});
 
-// Use `contextBridge` APIs to expose Electron APIs to
-// renderer only if context isolation is enabled, otherwise
-// just add to the DOM global.
-if (process.contextIsolated) {
-    try {
-        contextBridge.exposeInMainWorld('electron', electronAPI)
-        contextBridge.exposeInMainWorld('api', api)
-    } catch (error) {
-        console.error(error)
-    }
-} else {
-    window.electron = electronAPI
-    window.api = api
-}
+contextBridge.exposeInMainWorld('api', api);

@@ -1,4 +1,4 @@
-import styled from 'styled-components'
+import styled from 'styled-components';
 
 export const SelectionCard = styled.div`
     border: 1px solid var(--second);
@@ -15,7 +15,7 @@ export const SelectionCard = styled.div`
     & > p {
         margin: 8px 12px;
     }
-`
+`;
 
 export const CodeContainer = styled.pre`
     font-size: 1.2em;
@@ -23,4 +23,4 @@ export const CodeContainer = styled.pre`
     color: #ccc;
     margin: 28px;
     float: left;
-`
+`;

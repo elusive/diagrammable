@@ -1,17 +1,17 @@
-import React, { useContext } from 'react'
-import DiagramEditor from './diagram-editor'
-import DiagramPreview from './diagram-preview'
-import { GridLayout } from '../../components/index'
-import { GlobalContext } from '../../context/GlobalContext'
-import ExportsContainer from '../../components/export-actions'
-import { EditingCard, EditCardTitle, PreviewCard, PreviewCardTitle } from './styled'
+import React, { useContext } from 'react';
+import DiagramEditor from './diagram-editor';
+import DiagramPreview from './diagram-preview';
+import { GridLayout } from '../../components/index';
+import { GlobalContext } from '../../context/GlobalContext';
+import ExportsContainer from '../../components/export-actions';
+import { EditingCard, EditCardTitle, PreviewCard, PreviewCardTitle } from './styled';
 
 const Edit = () => {
-    const { code, type, config, setCode } = useContext(GlobalContext)
+    const { code, type, config, setCode } = useContext(GlobalContext);
     const formatCode = (text) => {
-        var lines = text.split('\n')
-        setCode(lines)
-    }
+        var lines = text.split('\n');
+        setCode(lines);
+    };
     return (
         <React.Fragment>
             <GridLayout className="grid-container" colums="1fr 2fr" gap={6}>
@@ -42,7 +42,7 @@ const Edit = () => {
                 </PreviewCard>
             </GridLayout>
         </React.Fragment>
-    )
-}
+    );
+};
 
-export default Edit
+export default Edit;

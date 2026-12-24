@@ -1,21 +1,23 @@
-const enumValue = (name) => Object.freeze({ toString: () => name })
-
-// types diagrams supported by the application
+// Diagram types supported by the application. The values are what is stored in
+// `diagrams.js` and in persisted state, so they are plain strings.
 export const DiagramType = Object.freeze({
-    FLOW_CHART: enumValue('flow_chart'),
-    SEQUENCE_DIAGRAM: enumValue('sequence_diagram'),
-    CLASS_DIAGRAM: enumValue('class_diagram'),
-    GANNT_CHART: enumValue('gannt_chart'),
-    STATE_DIAGRAM: enumValue('state_diagram'),
-    ENTITY_DIAGRAM: enumValue('entity_diagram'),
-    USER_JOURNEY: enumValue('user_journey'),
-    PIE_CHART: enumValue('pie_chart'),
-})
+    FLOW_CHART: 'flow_chart',
+    SEQUENCE_DIAGRAM: 'sequence_diagram',
+    CLASS_DIAGRAM: 'class_diagram',
+    STATE_DIAGRAM: 'state_diagram',
+    ENTITY_RELATIONSHIP: 'entity_relationship',
+    GANTT_CHART: 'gantt_chart',
+    PIE_CHART: 'pie_chart',
+    USER_JOURNEY: 'user_journey',
+});
 
 // context actions supported
 export const ActionType = Object.freeze({
-    UPDATE_CODE: enumValue('UPDATE_CODE'),
-    UPDATE_CONFIG: enumValue('UPDATE_CONFIG'),
-    LOAD_EXAMPLE: enumValue('LOAD_EXAMPLE'),
-    UPDATE_SELECTED: enumValue('UPDATE_SELECTED'),
-})
+    UPDATE_CODE: 'UPDATE_CODE',
+    UPDATE_CONFIG: 'UPDATE_CONFIG',
+    UPDATE_TYPE: 'UPDATE_TYPE',
+    UPDATE_SELECTED: 'UPDATE_SELECTED',
+    LOAD_EXAMPLE: 'LOAD_EXAMPLE',
+});
+
+export const isDiagramType = (value) => Object.values(DiagramType).includes(value);

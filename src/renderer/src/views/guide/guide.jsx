@@ -1,40 +1,46 @@
-import PropTypes from 'prop-types'
-import { useEffect, useState } from 'react'
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Typography from '@mui/material/Typography';
+import diagrams from '../../context/diagrams';
 
-const Iframe = (props) => {
-    const iframeId = 'iframeContainer'
-    const [h, setH] = useState(1000)
-    const [w, setW] = useState(1000)
+const MERMAID_DOCS_URL = 'https://mermaid.js.org/intro/';
 
-    useEffect(() => {
-        let iframeContainerElement = document.querySelector(`#${iframeId}`)
-        setH(window.innerHeight)
-        setW(iframeContainerElement.offsetWidth)
-    }, [])
-
-    return (
-        <div id={iframeId}>
-            <iframe title={props.title} src={props.url} height={h} width={w} />
-        </div>
-    )
-}
-
-Iframe.propTypes = {
-    title: PropTypes.string,
-    url: PropTypes.url
-}
-
+// The guide ships inside the app: the app itself never loads a page from the network. The
+// link to the full Mermaid documentation opens in the user's own browser.
 const Guide = () => {
+    const openDocs = () => window.api.openExternal(MERMAID_DOCS_URL);
+
     return (
         <div id="guideContainer">
-            <Iframe
-                title="guideFrame"
-                url="https://mermaid.js.org/intro/"
-                height="1000"
-                width="1000"
-            />
+            <Card>
+                <CardContent>
+                    <Typography variant="h5" component="h1" gutterBottom>
+                        User Guide
+                    </Typography>
+                    <Typography paragraph>
+                        Diagrams are written as text in the Mermaid language. Pick a starting point
+                        on the Chart Selector page, then edit the text; the preview updates as you
+                        type. Scroll to zoom and drag to pan.
+                    </Typography>
+                    <Button variant="outlined" color="secondary" onClick={openDocs}>
+                        Open the Mermaid documentation in your browser
+                    </Button>
+                    <Typography variant="h6" component="h2" sx={{ mt: 3 }} gutterBottom>
+                        Examples
+                    </Typography>
+                    {diagrams.map((diagram) => (
+                        <div key={diagram.id}>
+                            <Typography variant="subtitle1" component="h3">
+                                {diagram.name}
+                            </Typography>
+                            <pre>{diagram.code.join('\n')}</pre>
+                        </div>
+                    ))}
+                </CardContent>
+            </Card>
         </div>
-    )
-}
+    );
+};
 
-export default Guide
+export default Guide;

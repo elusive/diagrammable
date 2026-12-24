@@ -1,121 +1,110 @@
-import React, { useContext, useEffect } from 'react'
-import PropTypes from 'prop-types'
-import { toBase64 } from 'js-base64'
-import moment from 'moment'
-import Constants from '../constants'
-import { GlobalContext } from '../context/GlobalContext'
-import { ExportCard } from './styled'
-import { panBy, zoomBy, reset } from './pan-zoom'
-import { CopyIcon, ImageIcon } from '@primer/octicons-react'
+import React, { useContext } from 'react';
+import PropTypes from 'prop-types';
+import { toBase64 } from 'js-base64';
+import moment from 'moment';
+import Constants from '../constants';
+import { GlobalContext } from '../context/GlobalContext';
+import { ExportCard } from './styled';
+import { panBy, zoomBy, reset } from './pan-zoom';
+import { CopyIcon, ImageIcon } from '@primer/octicons-react';
 import {
     ChevronLeftIcon,
     ChevronRightIcon,
     ChevronDownIcon,
-    ChevronUpIcon
-} from '@primer/octicons-react'
-import { ZoomInIcon, ZoomOutIcon, SyncIcon } from '@primer/octicons-react'
+    ChevronUpIcon,
+} from '@primer/octicons-react';
+import { ZoomInIcon, ZoomOutIcon, SyncIcon } from '@primer/octicons-react';
 
 const ExportsContainer = (props) => {
-    let { displayName } = props
-    let { code, config } = useContext(GlobalContext)
-
-    /*     MERMAID.INK USAGE
-     * This format is used by the https://mermaid.ink webapp
-     * and is here so that we can pass the correctly formatted
-     * data to the /svg or /img endpoints to get our images.
-     */
-    let inkState = { code: code.join('\n'), mermaid: config }
-    useEffect(() => {
-        let renderCode = toBase64(JSON.stringify(inkState), true)
-        let rendererUrl = Constants.MermaindInkUrl + renderCode
-        console.log(`rendering url: ${rendererUrl}`)
-    })
+    const { displayName } = props;
+    const { code } = useContext(GlobalContext);
 
     /* Exporting Functions
      */
     const getBase64SVG = (svg, w, h) => {
-        svg.setAttribute('height', `${h}px`)
-        svg.setAttribute('width', `${w}px`)
+        svg.setAttribute('height', `${h}px`);
+        svg.setAttribute('width', `${w}px`);
         if (!svg) {
-            svg = document.querySelector(`#${Constants.SvgId}`)
+            svg = document.querySelector(`#${Constants.SvgId}`);
         }
         const svgString = svg.outerHTML
             .replace('<br>', '<br/>')
-            .replace(/<img([^>]*)>/g, (m, g) => `<img ${g} />`)
-        return toBase64(svgString)
-    }
+            .replace(/<img([^>]*)>/g, (m, g) => `<img ${g} />`);
+        return toBase64(svgString);
+    };
 
     const exportDiagramToImage = (evt, exporter) => {
-        const canvas = document.createElement('canvas')
-        const svg = document.querySelector(`#${Constants.SvgId}`)
-        const box = svg.getBoundingClientRect()
-        canvas.width = box.width
-        canvas.height = box.height
+        const canvas = document.createElement('canvas');
+        const svg = document.querySelector(`#${Constants.SvgId}`);
+        const box = svg.getBoundingClientRect();
+        canvas.width = box.width;
+        canvas.height = box.height;
 
-        const graphicsContext = canvas.getContext('2d')
-        graphicsContext.fillStyle = 'transparent'
-        graphicsContext.fillRect(0, 0, canvas.width, canvas.height)
+        const graphicsContext = canvas.getContext('2d');
+        graphicsContext.fillStyle = 'transparent';
+        graphicsContext.fillRect(0, 0, canvas.width, canvas.height);
 
-        const image = new Image()
-        const base64Data = getBase64SVG(svg, canvas.width, canvas.height)
-        image.onload = exporter(graphicsContext, image)
-        image.src = `${Constants.DataUrlPrefix}${base64Data}`
+        const image = new Image();
+        const base64Data = getBase64SVG(svg, canvas.width, canvas.height);
+        image.onload = exporter(graphicsContext, image);
+        image.src = `${Constants.DataUrlPrefix}${base64Data}`;
 
-        evt.stopPropagation()
-        evt.preventDefault()
-    }
+        evt.stopPropagation();
+        evt.preventDefault();
+    };
 
     const downloadImageExporter = (context, image) => {
         return () => {
-            const { canvas } = context
-            context.drawImage(image, 0, 0, canvas.width, canvas.height)
+            const { canvas } = context;
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
             simulateDownload(
                 `${Constants.DownloadPrefix}-${displayName}-${moment().format(
                     'YYYYMMDDHHmmss'
                 )}.png`,
                 canvas.toDataURL('image/png').replace('image/png', 'image/octet-stream')
-            )
-        }
-    }
+            );
+        };
+    };
 
     const clipboardExporter = () => {
         return () => {
-            let codeDiv = document.createElement('div')
-            document.body.appendChild(codeDiv)
-            codeDiv.innerText = code.join('\n')
-            var r = document.createRange()
-            r.selectNode(codeDiv)
-            window.getSelection().removeAllRanges()
-            window.getSelection().addRange(r)
-            document.execCommand('Copy')
-            window.getSelection().removeAllRanges()
-            document.body.removeChild(codeDiv)
-        }
-    }
+            let codeDiv = document.createElement('div');
+            document.body.appendChild(codeDiv);
+            codeDiv.innerText = code.join('\n');
+            var r = document.createRange();
+            r.selectNode(codeDiv);
+            window.getSelection().removeAllRanges();
+            window.getSelection().addRange(r);
+            document.execCommand('Copy');
+            window.getSelection().removeAllRanges();
+            document.body.removeChild(codeDiv);
+        };
+    };
 
     const simulateDownload = (download, href) => {
-        const a = document.createElement('a')
-        a.download = download
-        a.href = href
-        a.click()
-        a.remove()
-    }
+        const a = document.createElement('a');
+        a.download = download;
+        a.href = href;
+        a.click();
+        a.remove();
+    };
 
-    const isClipboardSupported = () => Object.prototype.hasOwnProperty.call(window, 'ClipboardItem')
+    const isClipboardSupported = () =>
+        Object.prototype.hasOwnProperty.call(window, 'ClipboardItem');
 
     // event handlers
     const onDownloadPngClick = (evt) => {
-        exportDiagramToImage(evt, downloadImageExporter)
-    }
+        exportDiagramToImage(evt, downloadImageExporter);
+    };
 
     const onCopyToClipboardClick = (evt) => {
-        exportDiagramToImage(evt, clipboardExporter)
-    }
+        exportDiagramToImage(evt, clipboardExporter);
+    };
 
     // zoom & pan state is shared with the preview, see pan-zoom.js
-    const resetView = () => reset()
-    const doMove = (vertical, horizontal) => panBy(horizontal, vertical)
-    const doZoom = (value) => zoomBy(1 + value)
+    const resetView = () => reset();
+    const doMove = (vertical, horizontal) => panBy(horizontal, vertical);
+    const doZoom = (value) => zoomBy(1 + value);
 
     return (
         <React.Fragment>
@@ -189,11 +178,11 @@ const ExportsContainer = (props) => {
                 </ExportCard>
             </div>
         </React.Fragment>
-    )
-}
+    );
+};
 
 ExportsContainer.propTypes = {
-    displayName: PropTypes.string
-}
+    displayName: PropTypes.string,
+};
 
-export default ExportsContainer
+export default ExportsContainer;

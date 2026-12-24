@@ -1,30 +1,30 @@
-import * as React from 'react'
-import PropTypes from 'prop-types'
-import Box from '@mui/material/Box'
-import Drawer from '@mui/material/Drawer'
-import List from '@mui/material/List'
-import Divider from '@mui/material/Divider'
-import ListItem from '@mui/material/ListItem'
-import ListItemIcon from '@mui/material/ListItemIcon'
-import ListItemText from '@mui/material/ListItemText'
-import SelectIcon from '@mui/icons-material/Addchart'
-import EditIcon from '@mui/icons-material/DesignServices'
-import GuideIcon from '@mui/icons-material/MenuBook'
-import SettingsIcon from '@mui/icons-material/Settings'
-import IconButton from '@mui/material/IconButton'
-import MenuIcon from '@mui/icons-material/Menu'
-import { Link as RouterLink } from 'react-router-dom'
+import * as React from 'react';
+import PropTypes from 'prop-types';
+import Box from '@mui/material/Box';
+import Drawer from '@mui/material/Drawer';
+import List from '@mui/material/List';
+import Divider from '@mui/material/Divider';
+import ListItem from '@mui/material/ListItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import SelectIcon from '@mui/icons-material/Addchart';
+import EditIcon from '@mui/icons-material/DesignServices';
+import GuideIcon from '@mui/icons-material/MenuBook';
+import SettingsIcon from '@mui/icons-material/Settings';
+import IconButton from '@mui/material/IconButton';
+import MenuIcon from '@mui/icons-material/Menu';
+import { Link as RouterLink } from 'react-router-dom';
 
 function ListItemLink(props) {
-    const { icon, primary, to } = props
+    const { icon, primary, to } = props;
 
     const renderLink = React.useMemo(
         () =>
             React.forwardRef(function Link(itemProps, ref) {
-                return <RouterLink to={to} ref={ref} {...itemProps} role={undefined} />
+                return <RouterLink to={to} ref={ref} {...itemProps} role={undefined} />;
             }),
         [to]
-    )
+    );
 
     return (
         <li>
@@ -33,14 +33,14 @@ function ListItemLink(props) {
                 <ListItemText primary={primary} />
             </ListItem>
         </li>
-    )
+    );
 }
 
 ListItemLink.propTypes = {
     icon: PropTypes.element,
     primary: PropTypes.string.isRequired,
     to: PropTypes.string.isRequired,
-}
+};
 
 export default function SideMenu(props) {
     const [state, setState] = React.useState({
@@ -48,16 +48,16 @@ export default function SideMenu(props) {
         right: false,
         top: false,
         bottom: false,
-    })
-    const [anchor] = React.useState(props.anchor)
+    });
+    const [anchor] = React.useState(props.anchor);
 
     const toggleDrawer = (open) => (event) => {
         if (event.type === 'keydown' && (event.key === 'Tab' || event.key === 'Shift')) {
-            return
+            return;
         }
 
-        setState({ ...state, [anchor]: open })
-    }
+        setState({ ...state, [anchor]: open });
+    };
 
     const list = (anchor) => (
         <Box
@@ -76,7 +76,7 @@ export default function SideMenu(props) {
                 <ListItemLink to="/settings" primary="Preferences" icon={<SettingsIcon />} />
             </List>
         </Box>
-    )
+    );
 
     return (
         <React.Fragment key="sidemenu">
@@ -94,5 +94,9 @@ export default function SideMenu(props) {
                 <MenuIcon />
             </IconButton>
         </React.Fragment>
-    )
+    );
 }
+
+SideMenu.propTypes = {
+    anchor: PropTypes.oneOf(['left', 'right', 'top', 'bottom']),
+};
