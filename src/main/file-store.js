@@ -79,6 +79,12 @@ export async function readDefinitionFromImage(path) {
     return definition;
 }
 
+export const pathExists = (path) =>
+    fs.access(path).then(
+        () => true,
+        () => false
+    );
+
 /** Adds the default extension when the user typed a name without one. */
 export function withDefaultExtension(path) {
     return extname(path) === '' ? path + DEFAULT_EXTENSION : path;
