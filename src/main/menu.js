@@ -21,7 +21,7 @@ export function buildMenu({ actions, recent, isDev, isMac }) {
         {
             label: '&File',
             submenu: [
-                { label: '&New', accelerator: 'CmdOrCtrl+N', click: actions.newDocument },
+                { label: '&New Tab', accelerator: 'CmdOrCtrl+N', click: actions.newDocument },
                 { label: '&Open\u2026', accelerator: 'CmdOrCtrl+O', click: actions.open },
                 { label: 'Open &Recent', submenu: recentItems },
                 { type: 'separator' },
@@ -30,6 +30,12 @@ export function buildMenu({ actions, recent, isDev, isMac }) {
                     label: 'Save &As\u2026',
                     accelerator: 'CmdOrCtrl+Shift+S',
                     click: actions.saveAs,
+                },
+                { type: 'separator' },
+                {
+                    label: '&Close Tab',
+                    accelerator: 'CmdOrCtrl+W',
+                    click: actions.closeTab,
                 },
                 { type: 'separator' },
                 isMac ? { role: 'close' } : { role: 'quit', label: 'E&xit' },
@@ -64,7 +70,24 @@ export function buildMenu({ actions, recent, isDev, isMac }) {
                 ...(isDev ? [{ type: 'separator' }, { role: 'toggleDevTools' }] : []),
             ],
         },
-        { label: '&Window', role: 'windowMenu' },
+        {
+            label: '&Window',
+            submenu: [
+                {
+                    label: '&Next Tab',
+                    accelerator: 'Ctrl+Tab',
+                    click: actions.nextTab,
+                },
+                {
+                    label: '&Previous Tab',
+                    accelerator: 'Ctrl+Shift+Tab',
+                    click: actions.previousTab,
+                },
+                { type: 'separator' },
+                { role: 'minimize' },
+                { role: 'zoom' },
+            ],
+        },
         {
             label: '&Help',
             submenu: [

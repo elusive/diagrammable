@@ -354,3 +354,60 @@ PreviewControlsDiv span {
     font-size: 0.85rem;
     min-width: 8rem;
 }
+
+/* Tabs for the open diagrams */
+.doc-tabs {
+    display: flex;
+    align-items: stretch;
+    background: #eceff1;
+    border-bottom: 1px solid #cfd8dc;
+    min-height: 34px;
+}
+.doc-tablist {
+    display: flex;
+    overflow-x: auto;
+}
+.doc-tab {
+    display: flex;
+    align-items: center;
+    border-right: 1px solid #cfd8dc;
+    background: #eceff1;
+}
+.doc-tab.selected {
+    background: #ffffff;
+    box-shadow: inset 0 -2px 0 #42a5f5;
+}
+.doc-tab-label,
+.doc-tab-close,
+.doc-tab-new {
+    border: none;
+    background: transparent;
+    color: #263238;
+    font: inherit;
+    cursor: pointer;
+}
+.doc-tab-label {
+    padding: 6px 4px 6px 12px;
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.doc-tab-close {
+    padding: 2px 8px;
+    border-radius: 3px;
+}
+.doc-tab-close:hover,
+.doc-tab-new:hover {
+    background: rgba(0, 0, 0, 0.1);
+}
+.doc-tab-new {
+    padding: 0 12px;
+    font-size: 1.2rem;
+}
+.doc-tab-label:focus-visible,
+.doc-tab-close:focus-visible,
+.doc-tab-new:focus-visible {
+    outline: 2px solid #1565c0;
+    outline-offset: -2px;
+}

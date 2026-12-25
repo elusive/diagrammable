@@ -35,7 +35,8 @@ const RecoveryPrompt = () => {
             <DialogContent>
                 <DialogContentText>
                     Diagrammable closed unexpectedly with unsaved changes to{' '}
-                    <strong>{draft?.name}</strong> (autosaved {formatTime(draft?.savedAt)}).
+                    <strong>{draft?.names.join(', ')}</strong> (autosaved{' '}
+                    {formatTime(draft?.savedAt)}).
                 </DialogContentText>
             </DialogContent>
             <DialogActions>

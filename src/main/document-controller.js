@@ -1,7 +1,8 @@
-// The open document, owned by the main process: which file it is, the text it was last saved
-// with, and the text the editor currently holds (pushed by the renderer on every change).
-// Owning this here means native menu items, the window close button and the recovery draft all
-// work from one source of truth, and the renderer can never choose a path to write to.
+// The open documents (one per tab), owned by the main process: for each, which file it is, the
+// text it was last saved with, and the text the editor holds (pushed by the renderer on every
+// change for the active tab). Owning this here means native menu items, the window close
+// button and the recovery draft all work from one source of truth, and the renderer can never
+// choose a path to write to.
 import { basename } from 'path';
 import { definitionFromPng, definitionFromText } from '../shared/definition';
 import { Channels } from '../shared/ipc-channels';
@@ -48,20 +49,35 @@ const FILTERS = [
  */
 export function createDocumentController(deps) {
     const { dialog, files, send, setTitle } = deps;
-    const state = {
-        path: null,
-        savedContent: null, // null until the renderer reports its first text
-        content: '',
-    };
+    let nextId = 1;
+    const makeDoc = (path, content, savedContent) => ({
+        id: nextId++,
+        path,
+        content,
+        savedContent, // null until the renderer reports its first text
+    });
+    // There is always at least one tab.
+    const docs = [makeDoc(null, '', null)];
+    let active = docs[0];
     let draftTimer = null;
     let recent = [];
 
-    const name = () => (state.path ? basename(state.path) : 'Untitled');
-    const isDirty = () => state.savedContent !== null && state.content !== state.savedContent;
-    const snapshot = () => ({ path: state.path, name: name(), dirty: isDirty() });
+    const nameOf = (doc) => (doc.path ? basename(doc.path) : 'Untitled');
+    const dirtyOf = (doc) => doc.savedContent !== null && doc.content !== doc.savedContent;
+    const infoOf = (doc) => ({
+        id: doc.id,
+        path: doc.path,
+        name: nameOf(doc),
+        dirty: dirtyOf(doc),
+    });
+    const snapshot = () => ({
+        ...infoOf(active),
+        activeId: active.id,
+        tabs: docs.map(infoOf),
+    });
 
     function publishState() {
-        setTitle(`${isDirty() ? '\u2022 ' : ''}${name()} \u2014 Diagrammable`);
+        setTitle(`${dirtyOf(active) ? '\u2022 ' : ''}${nameOf(active)} \u2014 Diagrammable`);
         send(Channels.DOC_STATE, snapshot());
     }
 
@@ -78,10 +94,9 @@ export function createDocumentController(deps) {
     async function flushDraft() {
         clearTimeout(draftTimer);
         draftTimer = null;
-        if (isDirty()) {
-            await writeDraft(files.draft, { content: state.content, path: state.path }).catch(
-                () => {}
-            );
+        const unsaved = docs.filter(dirtyOf);
+        if (unsaved.length > 0) {
+            await writeDraft(files.draft, { docs: unsaved }).catch(() => {});
         } else {
             await clearDraft(files.draft);
         }
@@ -91,21 +106,29 @@ export function createDocumentController(deps) {
         await dialog.showMessageBox({ type: 'error', message, buttons: ['OK'] });
     }
 
-    function load(path, content) {
-        state.path = path;
-        state.content = content;
-        state.savedContent = content;
-        send(Channels.DOC_LOADED, { content, ...snapshot() });
+    /** Makes `doc` the one in the editor. */
+    function activate(doc) {
+        active = doc;
+        send(Channels.DOC_LOADED, { content: doc.content, ...snapshot() });
         publishState();
-        return flushDraft();
     }
 
-    /** If there are unsaved changes, ask what to do. Resolves true when it is fine to go on. */
-    async function confirmDiscard() {
-        if (!isDirty()) return true;
+    /** Adds a tab and shows it. */
+    async function addTab(path, content, savedContent) {
+        const doc = makeDoc(path, content, savedContent);
+        docs.push(doc);
+        activate(doc);
+        await flushDraft();
+        return doc;
+    }
+
+    /** Resolves true when the document's unsaved changes were saved or may be dropped. */
+    async function confirmDiscard(doc) {
+        if (!dirtyOf(doc)) return true;
+        if (doc !== active) activate(doc);
         const { response } = await dialog.showMessageBox({
             type: 'warning',
-            message: `Do you want to save the changes to ${name()}?`,
+            message: `Do you want to save the changes to ${nameOf(doc)}?`,
             detail: "Your changes will be lost if you don't save them.",
             buttons: ['Save', "Don't Save", 'Cancel'],
             defaultId: 0,
@@ -116,15 +139,15 @@ export function createDocumentController(deps) {
         return true;
     }
 
-    async function writeTo(path) {
+    async function writeTo(doc, path) {
         try {
-            await writeFileAtomic(path, state.content);
+            await writeFileAtomic(path, doc.content);
         } catch (error) {
             await showError(error instanceof FileError ? error.message : 'Save failed.');
             return { ok: false };
         }
-        state.path = path;
-        state.savedContent = state.content;
+        doc.path = path;
+        doc.savedContent = doc.content;
         publishState();
         await flushDraft();
         await refreshRecent(() => addRecent(files.recent, path));
@@ -132,28 +155,20 @@ export function createDocumentController(deps) {
     }
 
     async function saveAs() {
+        const doc = active;
         const result = await dialog.showSaveDialog({
-            defaultPath: state.path ?? deps.defaultName,
+            defaultPath: doc.path ?? deps.defaultName,
             filters: FILTERS,
         });
         if (result.canceled || !result.filePath) return { ok: false, canceled: true };
-        return writeTo(withDefaultExtension(result.filePath));
+        return writeTo(doc, withDefaultExtension(result.filePath));
     }
 
     async function save() {
-        return state.path ? writeTo(state.path) : saveAs();
+        return active.path ? writeTo(active, active.path) : saveAs();
     }
 
-    /** A document that has no file yet, holding text taken from somewhere else. */
-    function loadAsUnsaved(content) {
-        state.path = null;
-        state.content = content;
-        state.savedContent = '';
-        send(Channels.DOC_LOADED, { content, ...snapshot() });
-        publishState();
-        return flushDraft();
-    }
-
+    /** Opens the file in a tab, or shows the tab it is already in. */
     async function openPath(path) {
         if (isDefinitionImage(path)) {
             // The definition inside an exported image opens as a new, unsaved diagram.
@@ -164,7 +179,12 @@ export function createDocumentController(deps) {
                 await showError(error instanceof FileError ? error.message : 'Open failed.');
                 return { ok: false };
             }
-            await loadAsUnsaved(definition);
+            await addTab(null, definition, '');
+            return { ok: true, ...snapshot() };
+        }
+        const existing = docs.find((d) => d.path === path);
+        if (existing) {
+            if (existing !== active) activate(existing);
             return { ok: true, ...snapshot() };
         }
         let content;
@@ -175,8 +195,35 @@ export function createDocumentController(deps) {
             await showError(error instanceof FileError ? error.message : 'Open failed.');
             return { ok: false };
         }
-        await load(path, content);
+        await addTab(path, content, content);
         await refreshRecent(() => addRecent(files.recent, path));
+        return { ok: true, ...snapshot() };
+    }
+
+    async function closeTab(id = active.id) {
+        const doc = docs.find((d) => d.id === id);
+        if (!doc) return { ok: false };
+        if (!(await confirmDiscard(doc))) return { ok: false, canceled: true };
+        const index = docs.indexOf(doc);
+        docs.splice(index, 1);
+        if (docs.length === 0) {
+            // closing the last tab leaves a fresh one
+            const fresh = makeDoc(null, deps.newDocumentText(), deps.newDocumentText());
+            docs.push(fresh);
+            activate(fresh);
+        } else if (doc === active) {
+            activate(docs[Math.min(index, docs.length - 1)]);
+        } else {
+            publishState();
+        }
+        await flushDraft();
+        return { ok: true, ...snapshot() };
+    }
+
+    function switchBy(step) {
+        if (docs.length < 2) return { ok: true, ...snapshot() };
+        const index = (docs.indexOf(active) + step + docs.length) % docs.length;
+        activate(docs[index]);
         return { ok: true, ...snapshot() };
     }
 
@@ -192,25 +239,33 @@ export function createDocumentController(deps) {
         getRecent: () => recent,
         save,
         saveAs,
-        isDirty,
+        closeTab,
+        nextTab: () => switchBy(1),
+        previousTab: () => switchBy(-1),
 
-        /** The renderer reports the editor text. The first report is the baseline for "unsaved". */
+        /** Shows another tab. Unknown ids are ignored. */
+        switchTo(id) {
+            const doc = docs.find((d) => d.id === id);
+            if (!doc) return { ok: false };
+            if (doc !== active) activate(doc);
+            return { ok: true, ...snapshot() };
+        },
+
+        /** The renderer reports what the active tab's editor holds. The first report is the baseline. */
         sync(content) {
             if (typeof content !== 'string') return;
-            state.content = content;
-            if (state.savedContent === null) state.savedContent = content;
+            active.content = content;
+            if (active.savedContent === null) active.savedContent = content;
             publishState();
             scheduleDraft();
         },
 
         async newDocument() {
-            if (!(await confirmDiscard())) return { ok: false, canceled: true };
-            await load(null, deps.newDocumentText());
+            await addTab(null, deps.newDocumentText(), deps.newDocumentText());
             return { ok: true, ...snapshot() };
         },
 
         async open() {
-            if (!(await confirmDiscard())) return { ok: false, canceled: true };
             const result = await dialog.showOpenDialog({
                 properties: ['openFile'],
                 filters: OPEN_FILTERS,
@@ -242,15 +297,13 @@ export function createDocumentController(deps) {
                 );
                 return { ok: false };
             }
-            if (!(await confirmDiscard())) return { ok: false, canceled: true };
-            await loadAsUnsaved(definition);
+            await addTab(null, definition, '');
             return { ok: true, ...snapshot() };
         },
 
         /** Only paths from the app's own recent list can be opened this way. */
         async openRecent(path) {
             if (typeof path !== 'string' || !recent.includes(path)) return { ok: false };
-            if (!(await confirmDiscard())) return { ok: false, canceled: true };
             return openPath(path);
         },
 
@@ -258,23 +311,32 @@ export function createDocumentController(deps) {
 
         async getDraft() {
             const draft = await readDraft(files.draft);
-            if (!draft || draft.content.trim() === '') return null;
-            return { savedAt: draft.savedAt, name: draft.path ? basename(draft.path) : 'Untitled' };
+            if (!draft) return null;
+            const docsWithText = draft.docs.filter((d) => d.content.trim() !== '');
+            if (docsWithText.length === 0) return null;
+            return {
+                savedAt: draft.savedAt,
+                names: docsWithText.map((d) => (d.path ? basename(d.path) : 'Untitled')),
+            };
         },
 
+        /** Reopens every document that had unsaved changes, each as a tab with those changes. */
         async restoreDraft() {
             const draft = await readDraft(files.draft);
             if (!draft) return { ok: false };
-            let saved = '';
-            if (draft.path) {
-                saved = await readDiagramFile(draft.path).catch(() => null);
+            for (const d of draft.docs) {
+                let saved = '';
+                if (d.path) saved = await readDiagramFile(d.path).catch(() => null);
+                // if the original file is gone the draft becomes an unsaved new document
+                const path = saved === null ? null : d.path;
+                const existing = path && docs.find((x) => x.path === path);
+                if (existing) {
+                    existing.content = d.content;
+                    activate(existing);
+                } else {
+                    await addTab(path, d.content, saved ?? '');
+                }
             }
-            // If the original file is gone the draft becomes an unsaved new document.
-            state.path = saved === null ? null : draft.path;
-            state.savedContent = saved ?? '';
-            state.content = draft.content;
-            send(Channels.DOC_LOADED, { content: draft.content, ...snapshot() });
-            publishState();
             await flushDraft();
             return { ok: true, ...snapshot() };
         },
@@ -286,7 +348,9 @@ export function createDocumentController(deps) {
 
         /** For the window close button and Quit. Resolves true when the window may close. */
         async confirmClose() {
-            if (!(await confirmDiscard())) return false;
+            for (const doc of docs.filter(dirtyOf)) {
+                if (!(await confirmDiscard(doc))) return false;
+            }
             clearTimeout(draftTimer);
             await clearDraft(files.draft);
             return true;

@@ -62,6 +62,9 @@ function installMenu(recent) {
                 save: () => documents.save(),
                 saveAs: () => documents.saveAs(),
                 pasteDefinition: () => documents.pasteDefinition(),
+                closeTab: () => documents.closeTab(),
+                nextTab: () => documents.nextTab(),
+                previousTab: () => documents.previousTab(),
                 openExternal: openExternalSafely,
             },
         })
@@ -88,6 +91,8 @@ function registerDocumentHandlers() {
     handle(Channels.DOC_OPEN, () => documents.open());
     handle(Channels.DOC_OPEN_RECENT, (path) => documents.openRecent(path));
     handle(Channels.DOC_PASTE_DEFINITION, () => documents.pasteDefinition());
+    handle(Channels.DOC_SWITCH_TAB, (id) => documents.switchTo(id));
+    handle(Channels.DOC_CLOSE_TAB, (id) => documents.closeTab(id));
     handle(Channels.DOC_SAVE, () => documents.save());
     handle(Channels.DOC_SAVE_AS, () => documents.saveAs());
     handle(Channels.DOC_SYNC, (content) => documents.sync(content));

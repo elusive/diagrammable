@@ -134,22 +134,27 @@ export async function removeRecent(file, path) {
 
 // ---- autosave recovery draft ----------------------------------------------------------------
 
+/** `draft.docs` is every document with unsaved changes: `[{ path, content }]`. */
 export async function writeDraft(file, draft) {
     await writeJson(file, {
-        content: draft.content,
-        path: draft.path ?? null,
+        docs: draft.docs.map((d) => ({ content: d.content, path: d.path ?? null })),
         savedAt: draft.savedAt ?? Date.now(),
     });
 }
 
 export async function readDraft(file) {
-    const draft = await readJson(file);
-    if (!draft || typeof draft.content !== 'string') return null;
-    return {
-        content: draft.content,
-        path: typeof draft.path === 'string' && isAbsolute(draft.path) ? draft.path : null,
-        savedAt: Number.isFinite(draft.savedAt) ? draft.savedAt : null,
-    };
+    const raw = await readJson(file);
+    if (!raw) return null;
+    // Older versions stored a single document as { content, path }.
+    const list = Array.isArray(raw.docs) ? raw.docs : [raw];
+    const docs = list
+        .filter((d) => d && typeof d.content === 'string')
+        .map((d) => ({
+            content: d.content,
+            path: typeof d.path === 'string' && isAbsolute(d.path) ? d.path : null,
+        }));
+    if (docs.length === 0) return null;
+    return { docs, savedAt: Number.isFinite(raw.savedAt) ? raw.savedAt : null };
 }
 
 export async function clearDraft(file) {

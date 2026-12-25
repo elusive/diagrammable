@@ -18,7 +18,7 @@ export const createInitialState = (persisted = {}) => ({
     config: defaultConfig,
     selected: undefined,
     type: DiagramType.FLOW_CHART,
-    document: { path: null, name: 'Untitled', dirty: false },
+    document: { path: null, name: 'Untitled', dirty: false, activeId: 0, tabs: [] },
     ...persisted,
 });
 

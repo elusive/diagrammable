@@ -1,10 +1,15 @@
-export interface DocumentState {
-    /** Full path of the open file, or null for an unsaved new document. */
+export interface TabInfo {
+    id: number;
     path: string | null;
-    /** File name, or "Untitled". */
     name: string;
-    /** True when the editor text differs from what is on disk. */
     dirty: boolean;
+}
+
+export interface DocumentState extends TabInfo {
+    /** Id of the tab being edited (the same as `id`). */
+    activeId: number;
+    /** Every open tab, in order. */
+    tabs: TabInfo[];
 }
 
 export interface DocumentLoaded extends DocumentState {
@@ -35,7 +40,7 @@ export interface DiagrammableApi {
     };
 
     document: {
-        /** Asks to save unsaved changes first, then starts a new document. */
+        /** Opens a new tab with a fresh diagram. */
         new (): Promise<DocumentResult>;
         /** Native open dialog; also opens the definition inside an exported PNG or SVG. The file arrives through `onLoaded`. */
         open(): Promise<DocumentResult>;
@@ -46,6 +51,10 @@ export interface DiagrammableApi {
          * (its embedded definition) or text such as alt text. Tells the user if there is none.
          */
         pasteDefinition(): Promise<DocumentResult>;
+        /** Shows another tab. */
+        switchTab(id: number): Promise<DocumentResult>;
+        /** Closes a tab, asking to save its unsaved changes first. */
+        closeTab(id: number): Promise<DocumentResult>;
         /** Saves the text last passed to `sync`; asks for a name if the document has none. */
         save(): Promise<DocumentResult>;
         saveAs(): Promise<DocumentResult>;
@@ -54,10 +63,10 @@ export interface DiagrammableApi {
         getState(): Promise<DocumentState>;
         getRecent(): Promise<string[]>;
         /** An autosave draft left behind by a crash or forced quit, if there is one. */
-        getDraft(): Promise<{ name: string; savedAt: number | null } | null>;
+        getDraft(): Promise<{ names: string[]; savedAt: number | null } | null>;
         restoreDraft(): Promise<DocumentResult>;
         discardDraft(): Promise<{ ok: true }>;
-        /** Fires when a file was opened, a new document started or a draft restored. */
+        /** Fires when a different document should be shown in the editor: a tab was opened, switched to or closed. */
         onLoaded(callback: (doc: DocumentLoaded) => void): () => void;
         onState(callback: (state: DocumentState) => void): () => void;
     };
