@@ -11,8 +11,17 @@ import ExpandIcon from '@mui/icons-material/OpenInFull';
 import { EditorContainer, EditCardDisplayName } from './styled';
 
 const DiagramEditor = (props) => {
-    const { language, value, displayName, onChange } = props;
+    const { language, value, displayName, onChange, onEditorReady, errorLine } = props;
     const [open, setOpen] = React.useState(true);
+    const editorRef = React.useRef(null);
+
+    // Mark the line Mermaid complained about.
+    React.useEffect(() => {
+        const editor = editorRef.current;
+        if (!editor || !errorLine || errorLine > editor.lineCount()) return undefined;
+        const handle = editor.addLineClass(errorLine - 1, 'background', 'cm-error-line');
+        return () => editor.removeLineClass(handle, 'background', 'cm-error-line');
+    }, [errorLine, value]);
 
     const handleChange = (_editor, _data, value) => {
         onChange(value);
@@ -31,6 +40,10 @@ const DiagramEditor = (props) => {
                 </button>
             </EditCardDisplayName>
             <ControlledEditor
+                editorDidMount={(editor) => {
+                    editorRef.current = editor;
+                    onEditorReady?.(editor);
+                }}
                 onBeforeChange={handleChange}
                 value={value}
                 className="code-mirror-wrapper"
@@ -51,6 +64,8 @@ DiagramEditor.propTypes = {
     value: PropTypes.string,
     displayName: PropTypes.string,
     onChange: PropTypes.func,
+    onEditorReady: PropTypes.func,
+    errorLine: PropTypes.number,
 };
 
 export default DiagramEditor;
