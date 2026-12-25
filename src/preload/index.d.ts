@@ -20,6 +20,20 @@ export interface DiagrammableApi {
     /** Number of network requests the app has blocked this session. Should always be 0. */
     getBlockedRequestCount(): Promise<number>;
 
+    exportImage: {
+        /** Shows a save dialog (in the main process) and writes the file. */
+        save(
+            kind: 'png' | 'svg',
+            data: Uint8Array,
+            suggestedName: string
+        ): Promise<{ ok: true; path: string; name: string } | { ok: false; canceled?: boolean }>;
+    };
+    clipboard: {
+        /** Puts a PNG on the system clipboard as an image. */
+        writeImage(png: Uint8Array): Promise<{ ok: boolean }>;
+        writeText(text: string): Promise<{ ok: boolean }>;
+    };
+
     document: {
         /** Asks to save unsaved changes first, then starts a new document. */
         new (): Promise<DocumentResult>;

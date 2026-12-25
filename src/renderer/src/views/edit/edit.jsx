@@ -41,12 +41,7 @@ const Edit = () => {
                 </EditingCard>
                 <PreviewCard>
                     <PreviewCardTitle>Preview Diagram</PreviewCardTitle>
-                    <ExportsContainer
-                        code={code}
-                        config={config}
-                        type={type}
-                        displayName={'display name'}
-                    />
+                    <ExportsContainer />
                     <SyntaxErrorPanel
                         error={status.error}
                         hasRender={status.hasRender}

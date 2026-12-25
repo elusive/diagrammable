@@ -1,12 +1,9 @@
-import React, { useContext } from 'react';
-import PropTypes from 'prop-types';
-import { toBase64 } from 'js-base64';
-import moment from 'moment';
+import React, { useContext, useRef, useState } from 'react';
 import Constants from '../constants';
 import { GlobalContext } from '../context/GlobalContext';
 import { ExportCard } from './styled';
 import { panBy, zoomBy, reset } from './pan-zoom';
-import { CopyIcon, ImageIcon } from '@primer/octicons-react';
+import { CopyIcon, FileMediaIcon, ImageIcon, FileCodeIcon } from '@primer/octicons-react';
 import {
     ChevronLeftIcon,
     ChevronRightIcon,
@@ -14,92 +11,77 @@ import {
     ChevronUpIcon,
 } from '@primer/octicons-react';
 import { ZoomInIcon, ZoomOutIcon, SyncIcon } from '@primer/octicons-react';
+import {
+    BACKGROUNDS,
+    ExportError,
+    SCALES,
+    exportFromPage,
+    loadOptions,
+    saveOptions,
+} from '../services/export-image';
 
-const ExportsContainer = (props) => {
-    const { displayName } = props;
-    const { code } = useContext(GlobalContext);
+const baseName = (name) => name.replace(/\.[^.]*$/, '') || 'diagram';
 
-    /* Exporting Functions
-     */
-    const getBase64SVG = (svg, w, h) => {
-        svg.setAttribute('height', `${h}px`);
-        svg.setAttribute('width', `${w}px`);
-        if (!svg) {
-            svg = document.querySelector(`#${Constants.SvgId}`);
+const ExportsContainer = () => {
+    const { code, document: doc } = useContext(GlobalContext);
+    const [options, setOptions] = useState(loadOptions);
+    const [message, setMessage] = useState('');
+    const busy = useRef(false);
+
+    const changeOption = (key, value) => {
+        const next = { ...options, [key]: key === 'scale' ? Number(value) : value };
+        setOptions(next);
+        saveOptions(next);
+    };
+
+    // Runs one export action, reporting the outcome (or the reason it failed) next to the buttons.
+    const run = async (action) => {
+        if (busy.current) return;
+        busy.current = true;
+        setMessage('');
+        try {
+            setMessage(await action());
+        } catch (error) {
+            setMessage(error instanceof ExportError ? error.message : 'The export failed.');
+        } finally {
+            busy.current = false;
         }
-        const svgString = svg.outerHTML
-            .replace('<br>', '<br/>')
-            .replace(/<img([^>]*)>/g, (m, g) => `<img ${g} />`);
-        return toBase64(svgString);
     };
 
-    const exportDiagramToImage = (evt, exporter) => {
-        const canvas = document.createElement('canvas');
-        const svg = document.querySelector(`#${Constants.SvgId}`);
-        const box = svg.getBoundingClientRect();
-        canvas.width = box.width;
-        canvas.height = box.height;
-
-        const graphicsContext = canvas.getContext('2d');
-        graphicsContext.fillStyle = 'transparent';
-        graphicsContext.fillRect(0, 0, canvas.width, canvas.height);
-
-        const image = new Image();
-        const base64Data = getBase64SVG(svg, canvas.width, canvas.height);
-        image.onload = exporter(graphicsContext, image);
-        image.src = `${Constants.DataUrlPrefix}${base64Data}`;
-
-        evt.stopPropagation();
-        evt.preventDefault();
+    const currentSvg = () => {
+        const svg = document.getElementById(Constants.SvgId);
+        if (!svg) throw new ExportError('There is no diagram to export yet.');
+        return svg;
     };
 
-    const downloadImageExporter = (context, image) => {
-        return () => {
-            const { canvas } = context;
-            context.drawImage(image, 0, 0, canvas.width, canvas.height);
-            simulateDownload(
-                `${Constants.DownloadPrefix}-${displayName}-${moment().format(
-                    'YYYYMMDDHHmmss'
-                )}.png`,
-                canvas.toDataURL('image/png').replace('image/png', 'image/octet-stream')
-            );
-        };
-    };
+    const saveAs = (format) =>
+        run(async () => {
+            const { kind, data } = await exportFromPage(currentSvg(), {
+                definition: code.join('\n'),
+                options,
+                format,
+            });
+            const result = await window.api.exportImage.save(kind, data, baseName(doc.name));
+            if (result?.ok) return `Saved ${result.name}`;
+            return result?.canceled ? '' : 'The file was not saved.';
+        });
 
-    const clipboardExporter = () => {
-        return () => {
-            let codeDiv = document.createElement('div');
-            document.body.appendChild(codeDiv);
-            codeDiv.innerText = code.join('\n');
-            var r = document.createRange();
-            r.selectNode(codeDiv);
-            window.getSelection().removeAllRanges();
-            window.getSelection().addRange(r);
-            document.execCommand('Copy');
-            window.getSelection().removeAllRanges();
-            document.body.removeChild(codeDiv);
-        };
-    };
+    const copyImage = () =>
+        run(async () => {
+            const { data } = await exportFromPage(currentSvg(), {
+                definition: code.join('\n'),
+                options,
+                format: 'png',
+            });
+            const result = await window.api.clipboard.writeImage(data);
+            return result?.ok ? 'Image copied' : 'The image could not be copied.';
+        });
 
-    const simulateDownload = (download, href) => {
-        const a = document.createElement('a');
-        a.download = download;
-        a.href = href;
-        a.click();
-        a.remove();
-    };
-
-    const isClipboardSupported = () =>
-        Object.prototype.hasOwnProperty.call(window, 'ClipboardItem');
-
-    // event handlers
-    const onDownloadPngClick = (evt) => {
-        exportDiagramToImage(evt, downloadImageExporter);
-    };
-
-    const onCopyToClipboardClick = (evt) => {
-        exportDiagramToImage(evt, clipboardExporter);
-    };
+    const copySource = () =>
+        run(async () => {
+            const result = await window.api.clipboard.writeText(code.join('\n'));
+            return result?.ok ? 'Source copied' : 'The source could not be copied.';
+        });
 
     // zoom & pan state is shared with the preview, see pan-zoom.js
     const resetView = () => reset();
@@ -159,30 +141,78 @@ const ExportsContainer = (props) => {
                     </div>
 
                     <div className="export-buttons">
-                        {isClipboardSupported() && (
-                            <button
-                                className="btn button copy"
-                                onClick={(e) => onCopyToClipboardClick(e)}
+                        <label>
+                            Scale{' '}
+                            <select
+                                aria-label="Image scale"
+                                value={options.scale}
+                                onChange={(e) => changeOption('scale', e.target.value)}
                             >
-                                <CopyIcon />
-                            </button>
-                        )}
+                                {SCALES.map((n) => (
+                                    <option key={n} value={n}>
+                                        {n}x
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <label>
+                            Background{' '}
+                            <select
+                                aria-label="Image background"
+                                value={options.background}
+                                onChange={(e) => changeOption('background', e.target.value)}
+                            >
+                                {Object.keys(BACKGROUNDS).map((name) => (
+                                    <option key={name} value={name}>
+                                        {name[0].toUpperCase() + name.slice(1)}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
                         <button
                             className="btn button save"
                             id="export-png-button"
-                            onClick={(e) => onDownloadPngClick(e)}
+                            title="Export PNG"
+                            aria-label="Export PNG"
+                            onClick={() => saveAs('png')}
                         >
                             <ImageIcon />
                         </button>
+                        <button
+                            className="btn button save-svg"
+                            id="export-svg-button"
+                            title="Export SVG"
+                            aria-label="Export SVG"
+                            onClick={() => saveAs('svg')}
+                        >
+                            <FileMediaIcon />
+                        </button>
+                        <button
+                            className="btn button copy"
+                            id="copy-image-button"
+                            title="Copy image"
+                            aria-label="Copy image"
+                            onClick={copyImage}
+                        >
+                            <CopyIcon />
+                        </button>
+                        <button
+                            className="btn button copy-source"
+                            id="copy-source-button"
+                            title="Copy source"
+                            aria-label="Copy source"
+                            onClick={copySource}
+                        >
+                            <FileCodeIcon />
+                        </button>
+                        <span className="export-message" role="status" aria-live="polite">
+                            {message}
+                        </span>
                     </div>
                 </ExportCard>
             </div>
         </React.Fragment>
     );
-};
-
-ExportsContainer.propTypes = {
-    displayName: PropTypes.string,
 };
 
 export default ExportsContainer;

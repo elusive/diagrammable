@@ -220,25 +220,6 @@ pre code {
     text-decoration: none;
 }
 
-.export-buttons {
-    float: right;
-    margin-right: 0.5em;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.2em;
-    position: sticky;
-    z-index: 2;
-}
-
-.copy {
-    grid-column: 1;
-    grid-row: 1;
-}
-.save {
-    grid-column: 2;
-    grid-row: 1;
-}
-
 .control-panel {
     float: left;
     margin-left: 0.5em;
@@ -358,4 +339,18 @@ PreviewControlsDiv span {
 }
 .cm-error-line {
     background: rgba(198, 40, 40, 0.35);
+}
+
+.export-buttons {
+    float: right;
+    margin-right: 0.5em;
+    position: sticky;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.export-message {
+    font-size: 0.85rem;
+    min-width: 8rem;
 }

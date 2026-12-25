@@ -1,4 +1,15 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell } from 'electron';
+import {
+    app,
+    BrowserWindow,
+    clipboard,
+    ClipboardItem,
+    dialog,
+    ipcMain,
+    Menu,
+    screen,
+    session,
+    shell,
+} from 'electron';
 import { join } from 'path';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import icon from '../../resources/icon.png?asset';
@@ -7,6 +18,7 @@ import { installNetworkGuard } from './network-guard';
 import { toSafeExternalUrl } from './external-links';
 import { createDocumentController } from './document-controller';
 import { loadWindowState, saveWindowState } from './file-store';
+import { createExportService } from './export-service';
 import { buildMenu } from './menu';
 import { NEW_DOCUMENT_TEXT } from './new-document';
 
@@ -20,6 +32,7 @@ const devServerUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined;
 
 let networkGuard;
 let documents;
+let exporter;
 let currentWindow;
 
 const stateFile = (name) => join(app.getPath('userData'), name);
@@ -69,6 +82,9 @@ function registerDocumentHandlers() {
     handle(Channels.DOC_GET_DRAFT, () => documents.getDraft());
     handle(Channels.DOC_RESTORE_DRAFT, () => documents.restoreDraft());
     handle(Channels.DOC_DISCARD_DRAFT, () => documents.discardDraft());
+    handle(Channels.EXPORT_SAVE, (request) => exporter.save(request));
+    handle(Channels.CLIPBOARD_WRITE_IMAGE, (data) => exporter.copyImage(data));
+    handle(Channels.CLIPBOARD_WRITE_TEXT, (text) => exporter.copyText(text));
 }
 
 function openExternalSafely(rawUrl) {
@@ -153,6 +169,17 @@ async function createWindow() {
         onRecentChanged: (recent) => installMenu(recent),
     });
     documents.init();
+    exporter = createExportService({
+        dialog: {
+            showSaveDialog: (o) => dialog.showSaveDialog(mainWindow, o),
+            showMessageBox: (o) => dialog.showMessageBox(mainWindow, o),
+        },
+        clipboard,
+        ClipboardItem,
+        createImageItem: (png) =>
+            new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) }),
+        defaultDir: () => app.getPath('pictures'),
+    });
     currentWindow = mainWindow;
     registerDocumentHandlers();
 

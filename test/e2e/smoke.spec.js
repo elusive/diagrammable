@@ -2,7 +2,7 @@
 // One session, in order: launch, edit, preview, export, then check that the whole session made
 // no network requests.
 import { _electron as electron, expect, test } from '@playwright/test';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
@@ -20,12 +20,6 @@ test.beforeAll(async () => {
     // A throwaway profile, so the test never touches the developer's recent files or draft.
     const profile = mkdtempSync(join(tmpdir(), 'diagrammable-e2e-profile-'));
     app = await electron.launch({ args: [...launchArgs, `--user-data-dir=${profile}`, '.'] });
-    // Save downloads silently instead of opening a dialog.
-    await app.evaluate(({ session }, dir) => {
-        session.defaultSession.on('will-download', (_event, item) => {
-            item.setSavePath(`${dir}/${item.getFilename()}`);
-        });
-    }, downloads);
     page = await app.firstWindow();
     await page.waitForLoadState('domcontentloaded');
 });
@@ -48,7 +42,7 @@ test('the renderer is isolated and only sees the narrow preload API', async () =
         hasIpc: typeof window.ipcRenderer,
     }));
     expect(exposed).toEqual({
-        api: ['document', 'getBlockedRequestCount', 'openExternal'],
+        api: ['clipboard', 'document', 'exportImage', 'getBlockedRequestCount', 'openExternal'],
         hasRequire: 'undefined',
         hasProcess: 'undefined',
         hasElectron: 'undefined',
@@ -106,19 +100,48 @@ test('launch, edit, preview and export a diagram', async () => {
     });
     await expect(page.getByRole('alert')).toHaveCount(0);
 
-    // export
+    // export: the native save dialog is answered from the main process
+    const answerSaveWith = (path) =>
+        app.evaluate(({ dialog }, p) => {
+            dialog.showSaveDialog = async () => ({ canceled: false, filePath: p });
+        }, path);
+
+    await answerSaveWith(join(downloads, 'diagram'));
+    await page.getByLabel('Image scale').selectOption('2');
+    await page.getByLabel('Image background').selectOption('white');
     await page.locator('#export-png-button').click();
-    await expect
-        .poll(() => readdirSync(downloads).filter((f) => f.endsWith('.png')).length)
-        .toBe(1);
-    const png = readFileSync(
-        join(
-            downloads,
-            readdirSync(downloads).find((f) => f.endsWith('.png'))
-        )
-    );
+    await expect(page.getByRole('status').filter({ hasText: 'Saved diagram.png' })).toBeVisible();
+    const png = readFileSync(join(downloads, 'diagram.png'));
     expect(png.subarray(1, 4).toString()).toBe('PNG');
     expect(png.length).toBeGreaterThan(500);
+    // the definition travels inside the image
+    expect(png.toString('latin1')).toContain('Diagrammable-Definition');
+    expect(png.toString('utf8')).toContain('graph LR\nStart --> Finish');
+
+    await answerSaveWith(join(downloads, 'diagram-vector'));
+    await page.locator('#export-svg-button').click();
+    await expect(
+        page.getByRole('status').filter({ hasText: 'Saved diagram-vector.svg' })
+    ).toBeVisible();
+    const svg = readFileSync(join(downloads, 'diagram-vector.svg'), 'utf8');
+    expect(svg).toContain('<svg');
+    expect(svg).toContain('Finish');
+    expect(svg).toContain('<desc>graph LR\nStart --&gt; Finish</desc>');
+
+    // clipboard: a real image, and the source text
+    await page.locator('#copy-image-button').click();
+    await expect(page.getByRole('status').filter({ hasText: 'Image copied' })).toBeVisible();
+    const copiedWidth = await app.evaluate(async ({ clipboard }) => {
+        const [item] = await clipboard.read();
+        const png = new DataView(await (await item.getType('image/png')).arrayBuffer());
+        return png.getUint32(16); // width field of the IHDR chunk
+    });
+    expect(copiedWidth).toBeGreaterThan(10);
+    await page.locator('#copy-source-button').click();
+    await expect(page.getByRole('status').filter({ hasText: 'Source copied' })).toBeVisible();
+    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(
+        'graph LR\nStart --> Finish'
+    );
 });
 
 test('the diagram and its type survive a reload', async () => {
