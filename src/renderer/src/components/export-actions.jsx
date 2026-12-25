@@ -20,8 +20,6 @@ import {
     saveOptions,
 } from '../services/export-image';
 
-const baseName = (name) => name.replace(/\.[^.]*$/, '') || 'diagram';
-
 const ExportsContainer = () => {
     const { code, document: doc } = useContext(GlobalContext);
     const [options, setOptions] = useState(loadOptions);
@@ -48,31 +46,31 @@ const ExportsContainer = () => {
         }
     };
 
-    const currentSvg = () => {
+    // The picture on screen and the text it was drawn from. While the editor holds text that
+    // does not draw (or a render is pending) the picture is the last good one, so the
+    // definition embedded in the export must be that render's text, not the editor's.
+    const currentRender = () => {
         const svg = document.getElementById(Constants.SvgId);
-        if (!svg) throw new ExportError('There is no diagram to export yet.');
-        return svg;
+        const definition = document.getElementById('preview-container')?.dataset.definition;
+        if (!svg || definition === undefined) {
+            throw new ExportError('There is no diagram to export yet.');
+        }
+        return { svg, definition };
     };
 
     const saveAs = (format) =>
         run(async () => {
-            const { kind, data } = await exportFromPage(currentSvg(), {
-                definition: code.join('\n'),
-                options,
-                format,
-            });
-            const result = await window.api.exportImage.save(kind, data, baseName(doc.name));
+            const { svg, definition } = currentRender();
+            const { kind, data } = await exportFromPage(svg, { definition, options, format });
+            const result = await window.api.exportImage.save(kind, data, doc.name);
             if (result?.ok) return `Saved ${result.name}`;
             return result?.canceled ? '' : 'The file was not saved.';
         });
 
     const copyImage = () =>
         run(async () => {
-            const { data } = await exportFromPage(currentSvg(), {
-                definition: code.join('\n'),
-                options,
-                format: 'png',
-            });
+            const { svg, definition } = currentRender();
+            const { data } = await exportFromPage(svg, { definition, options, format: 'png' });
             const result = await window.api.clipboard.writeImage(data);
             return result?.ok ? 'Image copied' : 'The image could not be copied.';
         });
