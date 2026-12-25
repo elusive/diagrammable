@@ -1,13 +1,28 @@
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import Constants from '../../constants';
-import { applyTransform, panBy, zoomBy } from '../../components/pan-zoom';
+import { GlobalContext } from '../../context/GlobalContext';
+import {
+    applyTransform,
+    fit,
+    forgetViewsExcept,
+    hasView,
+    panBy,
+    reset,
+    showView,
+    zoomAboutCenter,
+    zoomBy,
+} from '../../components/pan-zoom';
 import { renderDiagram } from '../../services/mermaid';
 import { describeSyntaxError } from '../../services/syntax-error';
 
 const DiagramPreview = (props) => {
     const { code, config, onStatus } = props;
     const containerRef = useRef(null);
+    const { document: doc } = useContext(GlobalContext);
+    const activeId = doc.activeId;
+    const activeIdRef = useRef(activeId);
+    activeIdRef.current = activeId;
     const onStatusRef = useRef(onStatus);
     onStatusRef.current = onStatus;
     const hasRender = useRef(false);
@@ -19,8 +34,9 @@ const DiagramPreview = (props) => {
                 // a newer edit has superseded this render
                 if (cancelled || !containerRef.current) return;
                 containerRef.current.replaceChildren(fragment);
-                // keep the current pan/zoom when the diagram is re-rendered
-                applyTransform();
+                // A tab's first render fills the view; after that its pan/zoom is kept.
+                if (hasView(activeIdRef.current)) applyTransform();
+                else fit();
                 hasRender.current = true;
                 onStatusRef.current?.({ error: null, hasRender: true });
             })
@@ -35,9 +51,18 @@ const DiagramPreview = (props) => {
         return () => {
             cancelled = true;
         };
-    }, [code, config]);
+    }, [code, config, activeId]);
 
-    // drag to pan, mouse wheel to zoom
+    // each tab remembers its own zoom and position
+    useEffect(() => {
+        showView(activeId);
+    }, [activeId]);
+    const tabIds = doc.tabs?.map((t) => t.id).join(',');
+    useEffect(() => {
+        forgetViewsExcept((tabIds ?? '').split(',').filter(Boolean).map(Number));
+    }, [tabIds]);
+
+    // drag to pan, wheel to zoom about the pointer, double-click to fit, keys to zoom and pan
     useEffect(() => {
         const el = containerRef.current;
         let dragging = false;
@@ -70,7 +95,30 @@ const DiagramPreview = (props) => {
             zoomBy(Math.exp(-e.deltaY * 0.0015), cx, cy);
         };
 
+        const onKeyDown = (e) => {
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            const step = 40;
+            const action = {
+                '+': () => zoomAboutCenter(1.2),
+                '=': () => zoomAboutCenter(1.2),
+                '-': () => zoomAboutCenter(1 / 1.2),
+                _: () => zoomAboutCenter(1 / 1.2),
+                0: () => reset(),
+                f: () => fit(),
+                F: () => fit(),
+                ArrowLeft: () => panBy(step, 0),
+                ArrowRight: () => panBy(-step, 0),
+                ArrowUp: () => panBy(0, step),
+                ArrowDown: () => panBy(0, -step),
+            }[e.key];
+            if (!action) return;
+            e.preventDefault();
+            action();
+        };
+
         el.addEventListener('pointerdown', onPointerDown);
+        el.addEventListener('dblclick', fit);
+        el.addEventListener('keydown', onKeyDown);
         el.addEventListener('pointermove', onPointerMove);
         el.addEventListener('pointerup', onPointerUp);
         el.addEventListener('pointercancel', onPointerUp);
@@ -78,6 +126,8 @@ const DiagramPreview = (props) => {
         el.addEventListener('wheel', onWheel, { passive: false });
         return () => {
             el.removeEventListener('pointerdown', onPointerDown);
+            el.removeEventListener('dblclick', fit);
+            el.removeEventListener('keydown', onKeyDown);
             el.removeEventListener('pointermove', onPointerMove);
             el.removeEventListener('pointerup', onPointerUp);
             el.removeEventListener('pointercancel', onPointerUp);
@@ -85,7 +135,16 @@ const DiagramPreview = (props) => {
         };
     }, []);
 
-    return <div id="preview-container" className="preview-container" ref={containerRef}></div>;
+    return (
+        <div
+            id="preview-container"
+            className="preview-container"
+            ref={containerRef}
+            tabIndex={0}
+            role="group"
+            aria-label="Diagram preview. Plus and minus zoom, arrow keys move, 0 shows 100 percent, F fits the diagram."
+        ></div>
+    );
 };
 
 DiagramPreview.propTypes = {
