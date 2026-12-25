@@ -1,6 +1,7 @@
 import { Redirect, Route, Switch } from 'react-router-dom';
 import * as views from '../index';
 import { Header } from '../../components/index';
+import RecoveryPrompt from '../../components/recovery-prompt';
 import { GlobalContextProvider } from '../../context/GlobalContext';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 
@@ -21,6 +22,7 @@ function App() {
         <GlobalContextProvider>
             <ThemeProvider theme={theme}>
                 <Header />
+                <RecoveryPrompt />
                 <Switch>
                     <Route path="/select" component={views.Select} />
                     <Route path="/edit" component={views.Edit} />

@@ -1,10 +1,14 @@
-import { app, BrowserWindow, ipcMain, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell } from 'electron';
 import { join } from 'path';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import icon from '../../resources/icon.png?asset';
 import { Channels } from '../shared/ipc-channels';
 import { installNetworkGuard } from './network-guard';
 import { toSafeExternalUrl } from './external-links';
+import { createDocumentController } from './document-controller';
+import { loadWindowState, saveWindowState } from './file-store';
+import { buildMenu } from './menu';
+import { NEW_DOCUMENT_TEXT } from './new-document';
 
 // Chromium's own background services (component updates, pings, sync) are not needed by an
 // offline editor, and each is a potential outbound connection.
@@ -15,6 +19,57 @@ for (const flag of ['disable-background-networking', 'disable-component-update',
 const devServerUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined;
 
 let networkGuard;
+let documents;
+let currentWindow;
+
+const stateFile = (name) => join(app.getPath('userData'), name);
+
+function installMenu(recent) {
+    Menu.setApplicationMenu(
+        buildMenu({
+            recent,
+            isDev: is.dev,
+            isMac: process.platform === 'darwin',
+            actions: {
+                newDocument: () => documents.newDocument(),
+                open: () => documents.open(),
+                openRecent: (path) => documents.openRecent(path),
+                save: () => documents.save(),
+                saveAs: () => documents.saveAs(),
+                openExternal: openExternalSafely,
+            },
+        })
+    );
+}
+
+// Handlers answer only the window's own top frame, and take no paths from the renderer except
+// one that must already be in the recent list.
+let documentHandlersRegistered = false;
+function registerDocumentHandlers() {
+    if (documentHandlersRegistered) return;
+    documentHandlersRegistered = true;
+    const handle = (channel, fn) =>
+        ipcMain.handle(channel, (event, ...args) => {
+            if (
+                event.sender !== currentWindow?.webContents ||
+                event.senderFrame !== event.sender.mainFrame
+            ) {
+                return undefined;
+            }
+            return fn(...args);
+        });
+    handle(Channels.DOC_NEW, () => documents.newDocument());
+    handle(Channels.DOC_OPEN, () => documents.open());
+    handle(Channels.DOC_OPEN_RECENT, (path) => documents.openRecent(path));
+    handle(Channels.DOC_SAVE, () => documents.save());
+    handle(Channels.DOC_SAVE_AS, () => documents.saveAs());
+    handle(Channels.DOC_SYNC, (content) => documents.sync(content));
+    handle(Channels.DOC_GET_STATE, () => documents.getState());
+    handle(Channels.DOC_GET_RECENT, () => documents.getRecent());
+    handle(Channels.DOC_GET_DRAFT, () => documents.getDraft());
+    handle(Channels.DOC_RESTORE_DRAFT, () => documents.restoreDraft());
+    handle(Channels.DOC_DISCARD_DRAFT, () => documents.discardDraft());
+}
 
 function openExternalSafely(rawUrl) {
     const safeUrl = toSafeExternalUrl(rawUrl);
@@ -22,12 +77,20 @@ function openExternalSafely(rawUrl) {
     return safeUrl !== null;
 }
 
-function createWindow() {
+async function createWindow() {
+    const bounds = await loadWindowState(stateFile('window-state.json'), screen.getAllDisplays(), {
+        width: 1600,
+        height: 900,
+        isMaximized: false,
+    });
     const mainWindow = new BrowserWindow({
-        width: 1920,
-        height: 1080,
+        width: bounds.width,
+        height: bounds.height,
+        x: bounds.x,
+        y: bounds.y,
+        minWidth: 800,
+        minHeight: 600,
         show: false,
-        autoHideMenuBar: true,
         ...(process.platform === 'linux' ? { icon } : {}),
         webPreferences: {
             preload: join(__dirname, '../preload/index.js'),
@@ -41,8 +104,57 @@ function createWindow() {
     });
 
     mainWindow.on('ready-to-show', () => {
+        if (bounds.isMaximized) mainWindow.maximize();
         mainWindow.show();
     });
+
+    let saveBoundsTimer;
+    const rememberBounds = () => {
+        clearTimeout(saveBoundsTimer);
+        saveBoundsTimer = setTimeout(() => {
+            if (mainWindow.isDestroyed()) return;
+            const isMaximized = mainWindow.isMaximized();
+            const normal = mainWindow.getNormalBounds();
+            saveWindowState(stateFile('window-state.json'), { ...normal, isMaximized });
+        }, 500);
+    };
+    mainWindow.on('resize', rememberBounds);
+    mainWindow.on('move', rememberBounds);
+    mainWindow.on('maximize', rememberBounds);
+    mainWindow.on('unmaximize', rememberBounds);
+
+    // Closing with unsaved changes asks first; the main process knows the document state.
+    let closeConfirmed = false;
+    mainWindow.on('close', (event) => {
+        if (closeConfirmed) return;
+        event.preventDefault();
+        documents.confirmClose().then((ok) => {
+            if (!ok || mainWindow.isDestroyed()) return;
+            closeConfirmed = true;
+            mainWindow.close();
+        });
+    });
+
+    documents = createDocumentController({
+        dialog: {
+            showOpenDialog: (o) => dialog.showOpenDialog(mainWindow, o),
+            showSaveDialog: (o) => dialog.showSaveDialog(mainWindow, o),
+            showMessageBox: (o) => dialog.showMessageBox(mainWindow, o),
+        },
+        files: { recent: stateFile('recent-files.json'), draft: stateFile('draft.json') },
+        defaultName: join(app.getPath('documents'), 'diagram.mmd'),
+        newDocumentText: () => NEW_DOCUMENT_TEXT,
+        setTitle: (title) => {
+            if (!mainWindow.isDestroyed()) mainWindow.setTitle(title);
+        },
+        send: (channel, payload) => {
+            if (!mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
+        },
+        onRecentChanged: (recent) => installMenu(recent),
+    });
+    documents.init();
+    currentWindow = mainWindow;
+    registerDocumentHandlers();
 
     // Links that would open a new window go to the user's browser, if they are web links.
     mainWindow.webContents.setWindowOpenHandler((details) => {

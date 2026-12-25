@@ -1,6 +1,14 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { Channels } from '../shared/ipc-channels';
 
+// Subscribes to a main-process push and returns the function that unsubscribes. The callback
+// gets only the payload, never the IPC event.
+const subscribe = (channel) => (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on(channel, listener);
+    return () => ipcRenderer.removeListener(channel, listener);
+};
+
 // The whole surface the renderer can reach the main process through. Add entries here only
 // with a matching handler (and argument validation) in the main process, and a typing in
 // index.d.ts. Never expose `ipcRenderer` or any generic send/invoke function.
@@ -9,6 +17,22 @@ const api = Object.freeze({
     openExternal: (url) => ipcRenderer.invoke(Channels.OPEN_EXTERNAL, String(url)),
     /** Number of network requests the app has blocked this session. Should always be 0. */
     getBlockedRequestCount: () => ipcRenderer.invoke(Channels.BLOCKED_REQUEST_COUNT),
+
+    document: Object.freeze({
+        new: () => ipcRenderer.invoke(Channels.DOC_NEW),
+        open: () => ipcRenderer.invoke(Channels.DOC_OPEN),
+        openRecent: (path) => ipcRenderer.invoke(Channels.DOC_OPEN_RECENT, String(path)),
+        save: () => ipcRenderer.invoke(Channels.DOC_SAVE),
+        saveAs: () => ipcRenderer.invoke(Channels.DOC_SAVE_AS),
+        sync: (content) => ipcRenderer.invoke(Channels.DOC_SYNC, String(content)),
+        getState: () => ipcRenderer.invoke(Channels.DOC_GET_STATE),
+        getRecent: () => ipcRenderer.invoke(Channels.DOC_GET_RECENT),
+        getDraft: () => ipcRenderer.invoke(Channels.DOC_GET_DRAFT),
+        restoreDraft: () => ipcRenderer.invoke(Channels.DOC_RESTORE_DRAFT),
+        discardDraft: () => ipcRenderer.invoke(Channels.DOC_DISCARD_DRAFT),
+        onLoaded: subscribe(Channels.DOC_LOADED),
+        onState: subscribe(Channels.DOC_STATE),
+    }),
 });
 
 contextBridge.exposeInMainWorld('api', api);

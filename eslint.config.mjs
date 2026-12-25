@@ -14,6 +14,7 @@ export default [
             'coverage/',
             'test-results/',
             '.claude/',
+            'spikes/', // throwaway experiments, not shipped
         ],
     },
     js.configs.recommended,

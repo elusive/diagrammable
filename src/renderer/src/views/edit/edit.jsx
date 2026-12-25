@@ -7,7 +7,7 @@ import ExportsContainer from '../../components/export-actions';
 import { EditingCard, EditCardTitle, PreviewCard, PreviewCardTitle } from './styled';
 
 const Edit = () => {
-    const { code, type, config, setCode } = useContext(GlobalContext);
+    const { code, type, config, document: doc, setCode } = useContext(GlobalContext);
     const formatCode = (text) => {
         var lines = text.split('\n');
         setCode(lines);
@@ -16,7 +16,10 @@ const Edit = () => {
         <React.Fragment>
             <GridLayout className="grid-container" colums="1fr 2fr" gap={6}>
                 <EditingCard>
-                    <EditCardTitle>Edit Diagram</EditCardTitle>
+                    <EditCardTitle>
+                        Edit Diagram — {doc.name}
+                        {doc.dirty ? ' • unsaved' : ''}
+                    </EditCardTitle>
                     <DiagramEditor
                         language="mermaid"
                         value={code.join('\n')}

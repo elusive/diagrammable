@@ -1,0 +1,156 @@
+// Everything the main process keeps on disk: diagram files, the recent-files list, the
+// autosave recovery draft and the window bounds. Plain functions over explicit paths so they
+// can be tested against a temporary directory.
+import { promises as fs } from 'fs';
+import { basename, dirname, extname, isAbsolute, join } from 'path';
+
+export const MAX_FILE_BYTES = 2 * 1024 * 1024;
+export const MAX_RECENT = 10;
+export const DEFAULT_EXTENSION = '.mmd';
+
+export class FileError extends Error {}
+
+const normalizeNewlines = (text) => text.replace(/\r\n?/g, '\n');
+
+/** Reads a diagram file as UTF-8 text with "\n" line endings. Throws FileError with a message fit to show. */
+export async function readDiagramFile(path) {
+    if (typeof path !== 'string' || !isAbsolute(path)) throw new FileError('Invalid file path.');
+    let stat;
+    try {
+        stat = await fs.stat(path);
+    } catch (error) {
+        throw new FileError(
+            error.code === 'ENOENT'
+                ? `${basename(path)} no longer exists.`
+                : `${basename(path)} could not be read (${error.code ?? 'unknown error'}).`
+        );
+    }
+    if (!stat.isFile()) throw new FileError(`${basename(path)} is not a file.`);
+    if (stat.size > MAX_FILE_BYTES) {
+        throw new FileError(`${basename(path)} is too large to be a diagram (over 2 MB).`);
+    }
+    let buffer;
+    try {
+        buffer = await fs.readFile(path);
+    } catch (error) {
+        throw new FileError(
+            `${basename(path)} could not be read (${error.code ?? 'unknown error'}).`
+        );
+    }
+    if (buffer.includes(0)) throw new FileError(`${basename(path)} is not a text file.`);
+    let text = buffer.toString('utf8');
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+    return normalizeNewlines(text);
+}
+
+/** Adds the default extension when the user typed a name without one. */
+export function withDefaultExtension(path) {
+    return extname(path) === '' ? path + DEFAULT_EXTENSION : path;
+}
+
+/** Writes through a temporary file in the same folder, so a failed write never truncates the original. */
+export async function writeFileAtomic(path, text) {
+    if (typeof path !== 'string' || !isAbsolute(path)) throw new FileError('Invalid file path.');
+    const temp = join(dirname(path), `.${basename(path)}.${process.pid}.tmp`);
+    try {
+        await fs.writeFile(temp, text, 'utf8');
+        await fs.rename(temp, path);
+    } catch (error) {
+        await fs.rm(temp, { force: true }).catch(() => {});
+        throw new FileError(
+            `${basename(path)} could not be saved (${error.code ?? 'unknown error'}).`
+        );
+    }
+}
+
+async function readJson(path) {
+    try {
+        return JSON.parse(await fs.readFile(path, 'utf8'));
+    } catch {
+        return undefined;
+    }
+}
+
+async function writeJson(path, value) {
+    await fs.mkdir(dirname(path), { recursive: true });
+    await writeFileAtomic(path, JSON.stringify(value));
+}
+
+// ---- recent files -------------------------------------------------------------------------
+
+export async function loadRecent(file) {
+    const list = await readJson(file);
+    if (!Array.isArray(list)) return [];
+    return list.filter((p) => typeof p === 'string' && isAbsolute(p)).slice(0, MAX_RECENT);
+}
+
+export async function addRecent(file, path) {
+    const list = [path, ...(await loadRecent(file)).filter((p) => p !== path)].slice(0, MAX_RECENT);
+    await writeJson(file, list).catch(() => {});
+    return list;
+}
+
+export async function removeRecent(file, path) {
+    const list = (await loadRecent(file)).filter((p) => p !== path);
+    await writeJson(file, list).catch(() => {});
+    return list;
+}
+
+// ---- autosave recovery draft ----------------------------------------------------------------
+
+export async function writeDraft(file, draft) {
+    await writeJson(file, {
+        content: draft.content,
+        path: draft.path ?? null,
+        savedAt: draft.savedAt ?? Date.now(),
+    });
+}
+
+export async function readDraft(file) {
+    const draft = await readJson(file);
+    if (!draft || typeof draft.content !== 'string') return null;
+    return {
+        content: draft.content,
+        path: typeof draft.path === 'string' && isAbsolute(draft.path) ? draft.path : null,
+        savedAt: Number.isFinite(draft.savedAt) ? draft.savedAt : null,
+    };
+}
+
+export async function clearDraft(file) {
+    await fs.rm(file, { force: true }).catch(() => {});
+}
+
+// ---- window bounds -----------------------------------------------------------------------
+
+const MIN_WIDTH = 800;
+const MIN_HEIGHT = 600;
+
+export async function loadWindowState(file, displays, defaults) {
+    const saved = await readJson(file);
+    if (!saved || ![saved.width, saved.height].every(Number.isFinite)) return { ...defaults };
+    const state = {
+        width: Math.max(MIN_WIDTH, Math.round(saved.width)),
+        height: Math.max(MIN_HEIGHT, Math.round(saved.height)),
+        isMaximized: saved.isMaximized === true,
+    };
+    // Only restore the position if the window would still be on a connected display.
+    if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+        const visible = displays.some(({ workArea: a }) => {
+            return (
+                saved.x < a.x + a.width - 50 &&
+                saved.x + state.width > a.x + 50 &&
+                saved.y >= a.y - 10 &&
+                saved.y < a.y + a.height - 50
+            );
+        });
+        if (visible) {
+            state.x = Math.round(saved.x);
+            state.y = Math.round(saved.y);
+        }
+    }
+    return state;
+}
+
+export async function saveWindowState(file, state) {
+    await writeJson(file, state).catch(() => {});
+}
