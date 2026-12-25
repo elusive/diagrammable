@@ -1,33 +1,36 @@
-import { useContext, useEffect } from 'react'
-import PropTypes from 'prop-types'
-import mermaid from 'mermaid'
-import { GlobalContext } from '../context/GlobalContext'
-import Constants from '../constants'
-
-import diagrams from '../context/diagrams'
+import { useContext, useEffect, useRef } from 'react';
+import PropTypes from 'prop-types';
+import { GlobalContext } from '../context/GlobalContext';
+import Constants from '../constants';
+import { findDiagram } from '../context/diagrams';
+import { renderDiagram } from '../services/mermaid';
 
 const PreviewStatic = (props) => {
-    const { type } = props
-    const { config } = useContext(GlobalContext)
+    const { type } = props;
+    const { config } = useContext(GlobalContext);
+    const containerRef = useRef(null);
 
-    let diagram = diagrams.find((d) => d.type === type)
+    const diagram = findDiagram(type);
 
     useEffect(() => {
-        const insertSvg = (svg) => {
-            let element = document.querySelector(`#${Constants.SvgContainerId}`)
-            element.innerHTML = svg
-        }
-        mermaid.initialize(config)
-        mermaid.render(Constants.SvgId, diagram.code.join('\n'), insertSvg)
-    }, [diagram, config])
+        if (!diagram) return;
+        let cancelled = false;
+        renderDiagram(`static-${type}`, diagram.code.join('\n'), config)
+            .then((fragment) => {
+                if (!cancelled && containerRef.current)
+                    containerRef.current.replaceChildren(fragment);
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [diagram, type, config]);
 
-    let svgContainer = Constants.SvgContainerId
-
-    return <div id={svgContainer}></div>
-}
+    return <div id={Constants.SvgContainerId} ref={containerRef}></div>;
+};
 
 PreviewStatic.propTypes = {
     type: PropTypes.string,
-}
+};
 
-export default PreviewStatic
+export default PreviewStatic;

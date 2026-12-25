@@ -1,12 +1,12 @@
-import AppBar from '@mui/material/AppBar'
-import Box from '@mui/material/Box'
-import Toolbar from '@mui/material/Toolbar'
-import Typography from '@mui/material/Typography'
-import Button from '@mui/material/Button'
-import HelpIcon from '@mui/icons-material/Help'
-import SideMenu from '../views/main/SideMenu'
-import React from 'react'
-import { Link } from 'react-router-dom'
+import AppBar from '@mui/material/AppBar';
+import Box from '@mui/material/Box';
+import Toolbar from '@mui/material/Toolbar';
+import Typography from '@mui/material/Typography';
+import Button from '@mui/material/Button';
+import HelpIcon from '@mui/icons-material/Help';
+import SideMenu from '../views/main/SideMenu';
+import React from 'react';
+import { Link } from 'react-router-dom';
 
 // header component for top of each page
 const Header = () => {
@@ -37,10 +37,10 @@ const Header = () => {
                 </AppBar>
             </Box>
         </React.Fragment>
-    )
-}
+    );
+};
 
-export default Header
+export default Header;
 
 /*
 const Title = styled.h2`

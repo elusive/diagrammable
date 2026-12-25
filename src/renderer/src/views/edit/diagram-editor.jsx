@@ -1,22 +1,22 @@
-import React from 'react'
-import PropTypes from 'prop-types'
-import 'codemirror/lib/codemirror.css'
-import 'codemirror/theme/material.css'
-import 'codemirror/mode/xml/xml'
-import 'codemirror/mode/javascript/javascript'
-import 'codemirror/mode/css/css'
-import { Controlled as ControlledEditor } from 'react-codemirror2-react-17'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faCompressAlt, faExpandAlt } from '@fortawesome/free-solid-svg-icons'
-import { EditorContainer, EditCardDisplayName } from './styled'
+import React from 'react';
+import PropTypes from 'prop-types';
+import 'codemirror/lib/codemirror.css';
+import 'codemirror/theme/material.css';
+import 'codemirror/mode/xml/xml';
+import 'codemirror/mode/javascript/javascript';
+import 'codemirror/mode/css/css';
+import { Controlled as ControlledEditor } from 'react-codemirror2-react-17';
+import CollapseIcon from '@mui/icons-material/CloseFullscreen';
+import ExpandIcon from '@mui/icons-material/OpenInFull';
+import { EditorContainer, EditCardDisplayName } from './styled';
 
 const DiagramEditor = (props) => {
-    const { language, value, displayName, onChange } = props
-    const [open, setOpen] = React.useState(true)
+    const { language, value, displayName, onChange } = props;
+    const [open, setOpen] = React.useState(true);
 
-    const handleChange = (editor, data, value) => {
-        onChange(value)
-    }
+    const handleChange = (_editor, _data, value) => {
+        onChange(value);
+    };
 
     return (
         <EditorContainer className={`editor-container ${open ? '' : 'collapsed'}`}>
@@ -27,7 +27,7 @@ const DiagramEditor = (props) => {
                     className="expand-collapse-btn"
                     onClick={() => setOpen((prevOpen) => !prevOpen)}
                 >
-                    <FontAwesomeIcon icon={open ? faCompressAlt : faExpandAlt} />
+                    {open ? <CollapseIcon fontSize="small" /> : <ExpandIcon fontSize="small" />}
                 </button>
             </EditCardDisplayName>
             <ControlledEditor
@@ -43,14 +43,14 @@ const DiagramEditor = (props) => {
                 }}
             />
         </EditorContainer>
-    )
-}
+    );
+};
 
 DiagramEditor.propTypes = {
     language: PropTypes.string,
     value: PropTypes.string,
     displayName: PropTypes.string,
     onChange: PropTypes.func,
-}
+};
 
-export default DiagramEditor
+export default DiagramEditor;
