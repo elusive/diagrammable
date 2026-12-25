@@ -9,3 +9,4 @@ package-lock.json
 CHANGELOG.md
 src/renderer/src/mermaid-language
 .github/workflows/release.yml
+spikes
