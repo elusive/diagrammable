@@ -19,6 +19,8 @@ const DiagramPreview = (props) => {
                 // a newer edit has superseded this render
                 if (cancelled || !containerRef.current) return;
                 containerRef.current.replaceChildren(fragment);
+                // what this picture was drawn from, for exports
+                containerRef.current.dataset.definition = code;
                 // keep the current pan/zoom when the diagram is re-rendered
                 applyTransform();
                 hasRender.current = true;

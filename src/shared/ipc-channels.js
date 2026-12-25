@@ -19,6 +19,12 @@ export const Channels = Object.freeze({
     DOC_RESTORE_DRAFT: 'document:restore-draft',
     DOC_DISCARD_DRAFT: 'document:discard-draft',
 
+    // Export and clipboard. The renderer produces the bytes; the main process shows the save
+    // dialog, writes the file and owns the clipboard.
+    EXPORT_SAVE: 'export:save',
+    CLIPBOARD_WRITE_IMAGE: 'clipboard:write-image',
+    CLIPBOARD_WRITE_TEXT: 'clipboard:write-text',
+
     // Main to renderer pushes.
     DOC_LOADED: 'document:loaded',
     DOC_STATE: 'document:state',

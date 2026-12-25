@@ -18,6 +18,15 @@ const api = Object.freeze({
     /** Number of network requests the app has blocked this session. Should always be 0. */
     getBlockedRequestCount: () => ipcRenderer.invoke(Channels.BLOCKED_REQUEST_COUNT),
 
+    exportImage: Object.freeze({
+        /** Shows a save dialog and writes the bytes. `kind` is 'png' or 'svg'. */
+        save: (kind, data, name) => ipcRenderer.invoke(Channels.EXPORT_SAVE, { kind, data, name }),
+    }),
+    clipboard: Object.freeze({
+        writeImage: (png) => ipcRenderer.invoke(Channels.CLIPBOARD_WRITE_IMAGE, png),
+        writeText: (text) => ipcRenderer.invoke(Channels.CLIPBOARD_WRITE_TEXT, String(text)),
+    }),
+
     document: Object.freeze({
         new: () => ipcRenderer.invoke(Channels.DOC_NEW),
         open: () => ipcRenderer.invoke(Channels.DOC_OPEN),
