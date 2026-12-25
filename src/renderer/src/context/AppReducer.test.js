@@ -85,4 +85,27 @@ describe('diagram type names', () => {
             expect(findDiagram(type), type).toBeDefined();
         }
     });
+
+    it('LOAD_DOCUMENT replaces the code, detects the type and clears the example selection', () => {
+        const next = AppReducer(
+            { ...initial, selected: 3 },
+            { type: ActionType.LOAD_DOCUMENT, payload: 'sequenceDiagram\nA->>B: hi\n' }
+        );
+        expect(next.code).toEqual(['sequenceDiagram', 'A->>B: hi', '']);
+        expect(next.type).toBe(DiagramType.SEQUENCE_DIAGRAM);
+        expect(next.selected).toBeUndefined();
+    });
+
+    it('LOAD_DOCUMENT keeps the type for unknown diagrams and ignores non-text payloads', () => {
+        const next = AppReducer(initial, { type: ActionType.LOAD_DOCUMENT, payload: 'mindmap' });
+        expect(next.type).toBe(initial.type);
+        expect(AppReducer(initial, { type: ActionType.LOAD_DOCUMENT, payload: 5 })).toBe(initial);
+    });
+
+    it('SET_DOCUMENT stores the file state', () => {
+        const payload = { path: '/a.mmd', name: 'a.mmd', dirty: true };
+        expect(AppReducer(initial, { type: ActionType.SET_DOCUMENT, payload }).document).toBe(
+            payload
+        );
+    });
 });

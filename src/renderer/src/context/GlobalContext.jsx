@@ -18,6 +18,7 @@ export const createInitialState = (persisted = {}) => ({
     config: defaultConfig,
     selected: undefined,
     type: DiagramType.FLOW_CHART,
+    document: { path: null, name: 'Untitled', dirty: false },
     ...persisted,
 });
 
@@ -32,12 +33,39 @@ export const GlobalContextProvider = ({ children }) => {
         savePersistedState(state);
     }, [state]);
 
+    // The main process owns the open file. It tells us when a document was loaded or its
+    // state changed, and we tell it what the editor holds on every change.
+    useEffect(() => {
+        const documents = window.api?.document;
+        if (!documents) return undefined;
+        documents
+            .getState()
+            .then((payload) => dispatch({ type: ActionType.SET_DOCUMENT, payload }));
+        const offLoaded = documents.onLoaded(({ content, ...documentState }) => {
+            dispatch({ type: ActionType.LOAD_DOCUMENT, payload: content });
+            dispatch({ type: ActionType.SET_DOCUMENT, payload: documentState });
+        });
+        const offState = documents.onState((payload) =>
+            dispatch({ type: ActionType.SET_DOCUMENT, payload })
+        );
+        return () => {
+            offLoaded();
+            offState();
+        };
+    }, []);
+
+    const codeText = state.code.join('\n');
+    useEffect(() => {
+        window.api?.document?.sync(codeText);
+    }, [codeText]);
+
     const value = useMemo(
         () => ({
             code: state.code,
             config: state.config,
             type: state.type,
             selected: state.selected,
+            document: state.document,
             setCode: (payload) => dispatch({ type: ActionType.UPDATE_CODE, payload }),
             setConfig: (payload) => dispatch({ type: ActionType.UPDATE_CONFIG, payload }),
             setType: (payload) => dispatch({ type: ActionType.UPDATE_TYPE, payload }),

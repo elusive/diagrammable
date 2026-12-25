@@ -2,7 +2,7 @@
 // One session, in order: launch, edit, preview, export, then check that the whole session made
 // no network requests.
 import { _electron as electron, expect, test } from '@playwright/test';
-import { mkdtempSync, readFileSync, readdirSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
@@ -17,7 +17,9 @@ let downloads;
 
 test.beforeAll(async () => {
     downloads = mkdtempSync(join(tmpdir(), 'diagrammable-e2e-'));
-    app = await electron.launch({ args: [...launchArgs, '.'] });
+    // A throwaway profile, so the test never touches the developer's recent files or draft.
+    const profile = mkdtempSync(join(tmpdir(), 'diagrammable-e2e-profile-'));
+    app = await electron.launch({ args: [...launchArgs, `--user-data-dir=${profile}`, '.'] });
     // Save downloads silently instead of opening a dialog.
     await app.evaluate(({ session }, dir) => {
         session.defaultSession.on('will-download', (_event, item) => {
@@ -29,6 +31,11 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+    // If a test failed midway the document may be unsaved; answer "Don't Save" so quitting
+    // is not held up by the confirmation dialog.
+    await app?.evaluate(({ dialog }) => {
+        dialog.showMessageBox = async () => ({ response: 1 });
+    });
     await app?.close();
 });
 
@@ -41,7 +48,7 @@ test('the renderer is isolated and only sees the narrow preload API', async () =
         hasIpc: typeof window.ipcRenderer,
     }));
     expect(exposed).toEqual({
-        api: ['getBlockedRequestCount', 'openExternal'],
+        api: ['document', 'getBlockedRequestCount', 'openExternal'],
         hasRequire: 'undefined',
         hasProcess: 'undefined',
         hasElectron: 'undefined',
@@ -114,6 +121,53 @@ test('launch, edit, preview and export a diagram', async () => {
 test('the diagram and its type survive a reload', async () => {
     await page.reload();
     await expect(page.locator('#preview-container')).toContainText('Finish');
+});
+
+test('open, edit and save files through the main process', async () => {
+    const opened = join(downloads, 'opened.mmd');
+    writeFileSync(opened, 'sequenceDiagram\r\nAlice->>Bob: Hello\r\n');
+
+    // The native dialogs cannot be driven from a test, so answer them from the main process.
+    await app.evaluate(({ dialog }, path) => {
+        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
+        dialog.showMessageBox = async () => ({ response: 1 });
+    }, opened);
+    const title = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].title);
+
+    // The current diagram is unsaved; opening a file asks first ("Don't Save"), then loads it.
+    await page.evaluate(() => window.api.document.open());
+    await expect(page.locator('#preview-container')).toContainText('Alice');
+    await expect.poll(title).toBe('opened.mmd \u2014 Diagrammable');
+
+    // Editing marks the document unsaved; saving writes it back to the same file.
+    await page.evaluate(() => {
+        document
+            .querySelector('.CodeMirror')
+            .CodeMirror.setValue('sequenceDiagram\nAlice->>Bob: Hello\nBob-->>Alice: Hi\n');
+    });
+    await expect.poll(title).toBe('\u2022 opened.mmd \u2014 Diagrammable');
+    await page.evaluate(() => window.api.document.save());
+    await expect.poll(title).toBe('opened.mmd \u2014 Diagrammable');
+    expect(readFileSync(opened, 'utf8')).toBe(
+        'sequenceDiagram\nAlice->>Bob: Hello\nBob-->>Alice: Hi\n'
+    );
+
+    // Save As adds the default extension.
+    const copy = join(downloads, 'copy');
+    await app.evaluate(({ dialog }, path) => {
+        dialog.showSaveDialog = async () => ({ canceled: false, filePath: path });
+    }, copy);
+    await page.evaluate(() => window.api.document.saveAs());
+    await expect.poll(() => existsSync(`${copy}.mmd`)).toBe(true);
+    await expect.poll(title).toBe('copy.mmd \u2014 Diagrammable');
+    expect(await page.evaluate(() => window.api.document.getRecent())).toHaveLength(2);
+
+    // Only files from the recent list can be opened by path.
+    expect(
+        await page.evaluate((p) => window.api.document.openRecent(p), join(downloads, 'x'))
+    ).toEqual({
+        ok: false,
+    });
 });
 
 test('the Guide page is local content', async () => {

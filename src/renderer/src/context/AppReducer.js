@@ -1,5 +1,6 @@
 import { ActionType } from './enumerations';
 import diagrams, { findDiagram } from './diagrams';
+import { detectDiagramType } from './detect-type';
 
 /*
  * Reducer for global context/state
@@ -27,6 +28,19 @@ export const AppReducer = (state, action) => {
                 selected: diagrams.indexOf(example),
             };
         }
+        case ActionType.LOAD_DOCUMENT: {
+            // payload is the text of a file opened or restored by the main process
+            if (typeof action.payload !== 'string') return state;
+            return {
+                ...state,
+                code: action.payload.split('\n'),
+                type: detectDiagramType(action.payload) ?? state.type,
+                selected: undefined,
+            };
+        }
+        case ActionType.SET_DOCUMENT:
+            // payload is { path, name, dirty }, as reported by the main process
+            return { ...state, document: action.payload };
         default:
             return state;
     }

@@ -18,6 +18,8 @@ export const ActionType = Object.freeze({
     UPDATE_TYPE: 'UPDATE_TYPE',
     UPDATE_SELECTED: 'UPDATE_SELECTED',
     LOAD_EXAMPLE: 'LOAD_EXAMPLE',
+    LOAD_DOCUMENT: 'LOAD_DOCUMENT',
+    SET_DOCUMENT: 'SET_DOCUMENT',
 });
 
 export const isDiagramType = (value) => Object.values(DiagramType).includes(value);
