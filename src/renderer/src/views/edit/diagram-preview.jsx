@@ -34,6 +34,8 @@ const DiagramPreview = (props) => {
                 // a newer edit has superseded this render
                 if (cancelled || !containerRef.current) return;
                 containerRef.current.replaceChildren(fragment);
+                // what this picture was drawn from, for exports
+                containerRef.current.dataset.definition = code;
                 // A tab's first render fills the view; after that its pan/zoom is kept.
                 if (hasView(activeIdRef.current)) applyTransform();
                 else fit();

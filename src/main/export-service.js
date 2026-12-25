@@ -1,6 +1,7 @@
 // Saving exported images and putting things on the clipboard. The renderer hands over bytes;
 // everything that touches the disk or the clipboard happens here, after checking the bytes
 // are what they claim to be.
+import { promises as fs } from 'fs';
 import { basename, extname } from 'path';
 import { FileError, writeFileAtomic } from './file-store';
 
@@ -26,6 +27,12 @@ export function isSvgBuffer(buffer) {
     const head = buffer.subarray(0, 2048).toString('utf8');
     return /<svg[\s>]/.test(head);
 }
+
+const exists = (path) =>
+    fs.access(path).then(
+        () => true,
+        () => false
+    );
 
 /** Returns a clean file name suggestion: no folders, the right extension. */
 export function suggestedFileName(name, kind) {
@@ -62,7 +69,20 @@ export function createExportService({ dialog, clipboard, createImageItem, defaul
             });
             if (result.canceled || !result.filePath) return { ok: false, canceled: true };
             let path = result.filePath;
-            if (extname(path).toLowerCase() !== spec.extension) path += spec.extension;
+            if (extname(path).toLowerCase() !== spec.extension) {
+                path += spec.extension;
+                // The dialog only checked the name the user typed, not the one we made from it.
+                if (await exists(path)) {
+                    const { response } = await dialog.showMessageBox({
+                        type: 'question',
+                        message: `${basename(path)} already exists. Do you want to replace it?`,
+                        buttons: ['Replace', 'Cancel'],
+                        defaultId: 1,
+                        cancelId: 1,
+                    });
+                    if (response !== 0) return { ok: false, canceled: true };
+                }
+            }
             try {
                 await writeFileAtomic(path, buffer);
             } catch (error) {
