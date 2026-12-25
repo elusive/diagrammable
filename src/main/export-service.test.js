@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { createExportService, suggestedFileName } from './export-service';
@@ -31,6 +31,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 describe('suggestedFileName', () => {
     it('keeps a stem, forces the extension and drops folders and bad characters', () => {
         expect(suggestedFileName('flow.mmd', 'png')).toBe('flow.png');
+        expect(suggestedFileName('architecture.v2.mmd', 'svg')).toBe('architecture.v2.svg');
         expect(suggestedFileName('../../etc/pass:wd', 'svg')).toBe('passwd.svg');
         expect(suggestedFileName('', 'png')).toBe('diagram.png');
         expect(suggestedFileName(undefined, 'svg')).toBe('diagram.svg');
@@ -82,6 +83,32 @@ describe('save', () => {
         expect(dialog.showMessageBox).toHaveBeenCalledWith(
             expect.objectContaining({ type: 'error' })
         );
+    });
+});
+
+describe('replacing files', () => {
+    it('asks before replacing a file that only exists once the extension is added', async () => {
+        writeFileSync(join(dir, 'out.png'), 'old');
+        dialog.showMessageBox.mockResolvedValueOnce({ response: 1 });
+        expect(await service.save({ kind: 'png', data: PNG })).toEqual({
+            ok: false,
+            canceled: true,
+        });
+        expect(readFileSync(join(dir, 'out.png'), 'utf8')).toBe('old');
+
+        dialog.showMessageBox.mockResolvedValueOnce({ response: 0 });
+        expect((await service.save({ kind: 'png', data: PNG })).ok).toBe(true);
+        expect(readFileSync(join(dir, 'out.png')).length).toBe(PNG.length);
+    });
+
+    it('does not ask again when the dialog already confirmed the exact path', async () => {
+        writeFileSync(join(dir, 'exact.png'), 'old');
+        dialog.showSaveDialog.mockResolvedValue({
+            canceled: false,
+            filePath: join(dir, 'exact.png'),
+        });
+        expect((await service.save({ kind: 'png', data: PNG })).ok).toBe(true);
+        expect(dialog.showMessageBox).not.toHaveBeenCalled();
     });
 });
 

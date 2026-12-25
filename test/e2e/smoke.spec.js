@@ -131,6 +131,24 @@ test('launch, edit, preview and export a diagram', async () => {
     expect(svg).toContain('Finish');
     expect(svg).toContain('<desc>graph LR\nStart --&gt; Finish</desc>');
 
+    // while the text does not draw, the picture is the last good one, and so is the definition in it
+    await page.evaluate(() => {
+        document
+            .querySelector('.CodeMirror')
+            .CodeMirror.setValue('graph LR\nStart --> Finish\nFinish -->');
+    });
+    await expect(page.getByRole('alert')).toContainText('Syntax error');
+    await answerSaveWith(join(downloads, 'stale'));
+    await page.locator('#export-svg-button').click();
+    await expect(page.getByRole('status').filter({ hasText: 'Saved stale.svg' })).toBeVisible();
+    expect(readFileSync(join(downloads, 'stale.svg'), 'utf8')).toContain(
+        '<desc>graph LR\nStart --&gt; Finish</desc>'
+    );
+    await page.evaluate(() => {
+        document.querySelector('.CodeMirror').CodeMirror.setValue('graph LR\nStart --> Finish');
+    });
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
     // clipboard: a real image, and the source text
     await page.locator('#copy-image-button').click();
     await expect(page.getByRole('status').filter({ hasText: 'Image copied' })).toBeVisible();
