@@ -196,6 +196,39 @@ test('open, edit and save files through the main process', async () => {
     });
 });
 
+test('a definition can be opened from an exported image and pasted from the clipboard', async () => {
+    const title = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].title);
+    const setText = (text) =>
+        page.evaluate((t) => document.querySelector('.CodeMirror').CodeMirror.setValue(t), text);
+    const answerDialogs = (response) =>
+        app.evaluate(({ dialog }, r) => {
+            dialog.showMessageBox = async () => ({ response: r });
+        }, response);
+    await answerDialogs(1); // "Don't Save" whenever asked
+
+    // open the PNG exported earlier in this session
+    await app.evaluate(
+        ({ dialog }, path) => {
+            dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
+        },
+        join(downloads, 'diagram.png')
+    );
+    await page.evaluate(() => window.api.document.open());
+    await expect(page.locator('#preview-container')).toContainText('Finish');
+    await expect.poll(title).toBe('\u2022 Untitled \u2014 Diagrammable');
+
+    // paste alt text from the clipboard
+    await app.evaluate(({ clipboard }) =>
+        clipboard.writeText('```mermaid\nsequenceDiagram\nZed->>Yan: pasted\n```')
+    );
+    await page.getByRole('button', { name: 'Paste definition' }).click();
+    await expect(page.locator('#preview-container')).toContainText('Zed');
+    expect(
+        await page.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.getValue())
+    ).toBe('sequenceDiagram\nZed->>Yan: pasted\n');
+    await setText('graph LR\nStart --> Finish');
+});
+
 test('the Guide page is local content', async () => {
     await page.evaluate(() => (window.location.hash = '#/guide'));
     await expect(page.getByRole('heading', { name: 'User Guide' })).toBeVisible();

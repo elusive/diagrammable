@@ -3,8 +3,10 @@
 // can be tested against a temporary directory.
 import { promises as fs } from 'fs';
 import { basename, dirname, extname, isAbsolute, join } from 'path';
+import { definitionFromPng, definitionFromSvg } from '../shared/definition';
 
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
 export const MAX_RECENT = 10;
 export const DEFAULT_EXTENSION = '.mmd';
 
@@ -41,6 +43,40 @@ export async function readDiagramFile(path) {
     let text = buffer.toString('utf8');
     if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
     return normalizeNewlines(text);
+}
+
+/** True for the exported image types that can carry a definition. */
+export const isDefinitionImage = (path) => ['.png', '.svg'].includes(extname(path).toLowerCase());
+
+/** Reads the Mermaid definition embedded in an exported PNG or SVG. */
+export async function readDefinitionFromImage(path) {
+    if (typeof path !== 'string' || !isAbsolute(path)) throw new FileError('Invalid file path.');
+    let buffer;
+    try {
+        const stat = await fs.stat(path);
+        if (!stat.isFile()) throw new FileError(`${basename(path)} is not a file.`);
+        if (stat.size > MAX_IMAGE_BYTES) {
+            throw new FileError(`${basename(path)} is too large to open.`);
+        }
+        buffer = await fs.readFile(path);
+    } catch (error) {
+        if (error instanceof FileError) throw error;
+        throw new FileError(
+            error.code === 'ENOENT'
+                ? `${basename(path)} no longer exists.`
+                : `${basename(path)} could not be read (${error.code ?? 'unknown error'}).`
+        );
+    }
+    const definition =
+        extname(path).toLowerCase() === '.svg'
+            ? definitionFromSvg(buffer.toString('utf8'))
+            : definitionFromPng(new Uint8Array(buffer));
+    if (definition === null) {
+        throw new FileError(
+            `${basename(path)} has no diagram definition in it. Only images exported from Diagrammable carry one.`
+        );
+    }
+    return definition;
 }
 
 /** Adds the default extension when the user typed a name without one. */

@@ -4,12 +4,24 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { createDocumentController } from './document-controller';
+import { DEFINITION_KEYWORD, embedPngText } from '../shared/png-text';
+
+const PLAIN_PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64'
+);
+const PNG_WITH_DEFINITION = Buffer.from(
+    embedPngText(new Uint8Array(PLAIN_PNG), {
+        [DEFINITION_KEYWORD]: 'graph TD\n  A --> B',
+    })
+);
 
 let dir;
 let dialog;
 let sent;
 let titles;
 let controller;
+let clip;
 
 const make = () =>
     createDocumentController({
@@ -20,11 +32,13 @@ const make = () =>
         send: (channel, payload) => sent.push([channel, payload]),
         setTitle: (t) => titles.push(t),
         draftDelayMs: 5,
+        readClipboard: async () => clip,
     });
 
 beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'diagrammable-doc-'));
     sent = [];
+    clip = {};
     titles = [];
     dialog = {
         showOpenDialog: vi.fn(),
@@ -217,5 +231,70 @@ describe('autosave recovery', () => {
     it('does not offer an empty draft', async () => {
         writeFileSync(join(dir, 'draft.json'), JSON.stringify({ content: '  \n' }));
         expect(await controller.getDraft()).toBeNull();
+    });
+});
+
+describe('definitions from the clipboard and from images', () => {
+    it('pastes clipboard text as a new unsaved diagram', async () => {
+        clip = { text: 'Alt text:\n```mermaid\nsequenceDiagram\nA->>B: hi\n```' };
+        choose(1); // the current diagram has no unsaved changes, so this is not asked
+        const result = await controller.pasteDefinition();
+        expect(result).toMatchObject({ ok: true, name: 'Untitled', dirty: true, path: null });
+        expect(sent).toContainEqual([
+            'document:loaded',
+            expect.objectContaining({ content: 'sequenceDiagram\nA->>B: hi\n' }),
+        ]);
+    });
+
+    it('pastes the definition out of an exported image on the clipboard, ahead of text', async () => {
+        clip = { png: PNG_WITH_DEFINITION, text: 'ignored' };
+        await controller.pasteDefinition();
+        expect(sent.at(-2)[1].content).toBe('graph TD\n  A --> B\n');
+    });
+
+    it('tells the user when there is nothing to paste', async () => {
+        clip = { text: '  ' };
+        expect((await controller.pasteDefinition()).ok).toBe(false);
+        expect(dialog.showMessageBox).toHaveBeenCalledWith(
+            expect.objectContaining({ message: 'There is no diagram text on the clipboard.' })
+        );
+        clip = { png: PLAIN_PNG };
+        await controller.pasteDefinition();
+        expect(dialog.showMessageBox).toHaveBeenLastCalledWith(
+            expect.objectContaining({ message: expect.stringMatching(/image on the clipboard/) })
+        );
+    });
+
+    it('asks before replacing unsaved work, and keeps it on Cancel', async () => {
+        clip = { text: 'pie\n"a": 1' };
+        controller.sync('edited');
+        choose(2);
+        expect((await controller.pasteDefinition()).canceled).toBe(true);
+        expect(sent.some(([c]) => c === 'document:loaded')).toBe(false);
+    });
+
+    it('opens an exported PNG or SVG as a new unsaved diagram, and explains a plain image', async () => {
+        const png = join(dir, 'x.png');
+        writeFileSync(png, PNG_WITH_DEFINITION);
+        const svg = join(dir, 'x.svg');
+        writeFileSync(svg, '<svg><desc>pie\n"a": 1</desc></svg>');
+        const plain = join(dir, 'plain.png');
+        writeFileSync(plain, PLAIN_PNG);
+
+        dialog.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [png] });
+        expect(await controller.open()).toMatchObject({ ok: true, name: 'Untitled', dirty: true });
+        expect(sent.at(-2)[1].content).toBe('graph TD\n  A --> B\n');
+        controller.sync('graph TD\n  A --> B\n');
+        choose(1);
+        dialog.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [svg] });
+        await controller.open();
+        expect(sent.at(-2)[1].content).toBe('pie\n"a": 1\n');
+
+        choose(1);
+        dialog.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [plain] });
+        expect((await controller.open()).ok).toBe(false);
+        expect(dialog.showMessageBox).toHaveBeenLastCalledWith(
+            expect.objectContaining({ message: expect.stringMatching(/has no diagram definition/) })
+        );
     });
 });

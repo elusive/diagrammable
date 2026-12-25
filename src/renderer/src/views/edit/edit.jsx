@@ -28,6 +28,14 @@ const Edit = () => {
                     <EditCardTitle>
                         Edit Diagram — {doc.name}
                         {doc.dirty ? ' • unsaved' : ''}
+                        <button
+                            type="button"
+                            className="btn button paste-definition"
+                            title="Paste a diagram definition from the clipboard (Ctrl+Shift+V)"
+                            onClick={() => window.api?.document?.pasteDefinition()}
+                        >
+                            Paste definition
+                        </button>
                     </EditCardTitle>
                     <DiagramEditor
                         language="mermaid"
