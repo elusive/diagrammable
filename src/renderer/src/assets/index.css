@@ -328,3 +328,34 @@ PreviewControlsDiv span {
     padding: 0px;
     background: pink;
 }
+
+/* Syntax errors: a panel above the preview and a marked line in the editor. */
+.syntax-error {
+    margin: 8px 16px;
+    padding: 8px 12px;
+    border-left: 4px solid #c62828;
+    background: #fdecea;
+    color: #5f1313;
+    font-size: 0.9rem;
+}
+.syntax-error-info {
+    border-left-color: #1565c0;
+    background: #e8f1fb;
+    color: #0d3c73;
+}
+.syntax-error-title {
+    font-weight: 600;
+}
+.syntax-error-expected,
+.syntax-error-hint,
+.syntax-error-note {
+    opacity: 0.85;
+}
+.syntax-error-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.cm-error-line {
+    background: rgba(198, 40, 40, 0.35);
+}

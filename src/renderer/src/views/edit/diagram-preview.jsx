@@ -3,10 +3,14 @@ import PropTypes from 'prop-types';
 import Constants from '../../constants';
 import { applyTransform, panBy, zoomBy } from '../../components/pan-zoom';
 import { renderDiagram } from '../../services/mermaid';
+import { describeSyntaxError } from '../../services/syntax-error';
 
 const DiagramPreview = (props) => {
-    const { code, config } = props;
+    const { code, config, onStatus } = props;
     const containerRef = useRef(null);
+    const onStatusRef = useRef(onStatus);
+    onStatusRef.current = onStatus;
+    const hasRender = useRef(false);
 
     useEffect(() => {
         let cancelled = false;
@@ -17,9 +21,16 @@ const DiagramPreview = (props) => {
                 containerRef.current.replaceChildren(fragment);
                 // keep the current pan/zoom when the diagram is re-rendered
                 applyTransform();
+                hasRender.current = true;
+                onStatusRef.current?.({ error: null, hasRender: true });
             })
-            .catch(() => {
-                // Invalid syntax: leave the last good render on screen (error display: item 12).
+            .catch((error) => {
+                // Invalid syntax: leave the last good render on screen and report what is wrong.
+                if (cancelled) return;
+                onStatusRef.current?.({
+                    error: describeSyntaxError(error, code),
+                    hasRender: hasRender.current,
+                });
             });
         return () => {
             cancelled = true;
@@ -80,6 +91,7 @@ const DiagramPreview = (props) => {
 DiagramPreview.propTypes = {
     code: PropTypes.string,
     config: PropTypes.object,
+    onStatus: PropTypes.func,
 };
 
 export default DiagramPreview;

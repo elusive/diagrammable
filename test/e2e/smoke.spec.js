@@ -96,12 +96,15 @@ test('launch, edit, preview and export a diagram', async () => {
     await page.evaluate(() => {
         document.querySelector('.CodeMirror').CodeMirror.setValue('graph LR\nStart -->');
     });
-    await page.waitForTimeout(500);
+    await expect(page.getByRole('alert')).toContainText('Syntax error at line 2, column 10');
+    await expect(page.getByRole('alert')).toContainText('Showing the last diagram that worked');
+    await expect(page.locator('.CodeMirror .cm-error-line')).toHaveCount(1);
     await expect(page.locator('#preview-container')).toContainText('Finish');
 
     await page.evaluate(() => {
         document.querySelector('.CodeMirror').CodeMirror.setValue('graph LR\nStart --> Finish');
     });
+    await expect(page.getByRole('alert')).toHaveCount(0);
 
     // export
     await page.locator('#export-png-button').click();
