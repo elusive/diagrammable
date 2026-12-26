@@ -29,12 +29,15 @@ export const AppReducer = (state, action) => {
             };
         }
         case ActionType.LOAD_DOCUMENT: {
-            // payload is the text of a file opened or restored by the main process
-            if (typeof action.payload !== 'string') return state;
+            // payload is { content, id }: the text of the tab the main process now shows, and
+            // which tab that is, so edits can be reported against the right one
+            const { content, id } = action.payload ?? {};
+            if (typeof content !== 'string') return state;
             return {
                 ...state,
-                code: action.payload.split('\n'),
-                type: detectDiagramType(action.payload) ?? state.type,
+                code: content.split('\n'),
+                codeDocId: id ?? null,
+                type: detectDiagramType(content) ?? state.type,
                 selected: undefined,
             };
         }

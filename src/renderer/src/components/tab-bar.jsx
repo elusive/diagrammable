@@ -1,10 +1,11 @@
-import { useContext } from 'react';
+import { useContext, useRef } from 'react';
 import { GlobalContext } from '../context/GlobalContext';
 
 /** The open diagrams. The main process owns the list; clicking only asks it to switch or close. */
 const TabBar = () => {
     const { document: doc } = useContext(GlobalContext);
     const documents = window.api?.document;
+    const labels = useRef({});
     if (!documents || !doc.tabs) return null;
 
     const onKeyDown = (e, index) => {
@@ -13,6 +14,8 @@ const TabBar = () => {
         e.preventDefault();
         const next = doc.tabs[(index + move + doc.tabs.length) % doc.tabs.length];
         documents.switchTab(next.id);
+        // keep the keyboard on the tab just chosen, so repeated arrows keep moving
+        labels.current[next.id]?.focus();
     };
 
     return (
@@ -29,6 +32,7 @@ const TabBar = () => {
                             <button
                                 type="button"
                                 role="tab"
+                                ref={(el) => (labels.current[tab.id] = el)}
                                 aria-selected={selected}
                                 tabIndex={selected ? 0 : -1}
                                 title={tab.path ?? tab.name}
