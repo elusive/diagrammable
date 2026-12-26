@@ -12,6 +12,7 @@ import {
     clearDraft,
     isDefinitionImage,
     loadRecent,
+    pathExists,
     readDefinitionFromImage,
     readDiagramFile,
     readDraft,
@@ -180,6 +181,17 @@ export function createDocumentController(deps) {
                 `${basename(path)} is already open in another tab. Close that tab first, or choose a different name.`
             );
             return { ok: false };
+        }
+        // The dialog only confirmed replacing the name the user typed, not the one we made from it.
+        if (path !== result.filePath && (await pathExists(path))) {
+            const { response } = await dialog.showMessageBox({
+                type: 'question',
+                message: `${basename(path)} already exists. Do you want to replace it?`,
+                buttons: ['Replace', 'Cancel'],
+                defaultId: 1,
+                cancelId: 1,
+            });
+            if (response !== 0) return { ok: false, canceled: true };
         }
         return writeTo(doc, path);
     }

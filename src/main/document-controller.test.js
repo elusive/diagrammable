@@ -109,6 +109,35 @@ describe('save and save as', () => {
         expect(controller.getState().dirty).toBe(true);
     });
 
+    it('asks before replacing a file that only exists once .mmd is added', async () => {
+        writeFileSync(join(dir, 'taken.mmd'), 'precious');
+        dialog.showSaveDialog.mockResolvedValue({
+            canceled: false,
+            filePath: join(dir, 'taken'),
+        });
+        controller.sync('new text');
+        choose(1); // Cancel
+        expect(await controller.saveAs()).toEqual({ ok: false, canceled: true });
+        expect(readFileSync(join(dir, 'taken.mmd'), 'utf8')).toBe('precious');
+        expect(controller.getState().path).toBeNull();
+
+        choose(0); // Replace
+        expect((await controller.saveAs()).ok).toBe(true);
+        expect(readFileSync(join(dir, 'taken.mmd'), 'utf8')).toBe('new text');
+    });
+
+    it('does not ask when the dialog already confirmed the exact path', async () => {
+        writeFileSync(join(dir, 'same.mmd'), 'old');
+        dialog.showSaveDialog.mockResolvedValue({
+            canceled: false,
+            filePath: join(dir, 'same.mmd'),
+        });
+        controller.sync('new');
+        choose(1);
+        expect((await controller.saveAs()).ok).toBe(true);
+        expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    });
+
     it('save as always asks', async () => {
         dialog.showSaveDialog.mockResolvedValue({ canceled: false, filePath: join(dir, 'a.mmd') });
         await controller.saveAs();
