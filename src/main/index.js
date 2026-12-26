@@ -37,6 +37,18 @@ let currentWindow;
 
 const stateFile = (name) => join(app.getPath('userData'), name);
 
+// Image (if any) and text from the system clipboard, for "Paste Diagram Definition".
+async function readClipboardForPaste() {
+    const result = {};
+    for (const item of await clipboard.read()) {
+        if (item.types.includes('image/png') && !result.png) {
+            result.png = new Uint8Array(await (await item.getType('image/png')).arrayBuffer());
+        }
+    }
+    result.text = await clipboard.readText();
+    return result;
+}
+
 function installMenu(recent) {
     Menu.setApplicationMenu(
         buildMenu({
@@ -49,6 +61,7 @@ function installMenu(recent) {
                 openRecent: (path) => documents.openRecent(path),
                 save: () => documents.save(),
                 saveAs: () => documents.saveAs(),
+                pasteDefinition: () => documents.pasteDefinition(),
                 openExternal: openExternalSafely,
             },
         })
@@ -74,6 +87,7 @@ function registerDocumentHandlers() {
     handle(Channels.DOC_NEW, () => documents.newDocument());
     handle(Channels.DOC_OPEN, () => documents.open());
     handle(Channels.DOC_OPEN_RECENT, (path) => documents.openRecent(path));
+    handle(Channels.DOC_PASTE_DEFINITION, () => documents.pasteDefinition());
     handle(Channels.DOC_SAVE, () => documents.save());
     handle(Channels.DOC_SAVE_AS, () => documents.saveAs());
     handle(Channels.DOC_SYNC, (content) => documents.sync(content));
@@ -166,6 +180,7 @@ async function createWindow() {
         send: (channel, payload) => {
             if (!mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
         },
+        readClipboard: readClipboardForPaste,
         onRecentChanged: (recent) => installMenu(recent),
     });
     documents.init();

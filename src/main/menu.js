@@ -35,7 +35,24 @@ export function buildMenu({ actions, recent, isDev, isMac }) {
                 isMac ? { role: 'close' } : { role: 'quit', label: 'E&xit' },
             ],
         },
-        { label: '&Edit', role: 'editMenu' },
+        {
+            label: '&Edit',
+            submenu: [
+                { role: 'undo' },
+                { role: 'redo' },
+                { type: 'separator' },
+                { role: 'cut' },
+                { role: 'copy' },
+                { role: 'paste' },
+                { role: 'selectAll' },
+                { type: 'separator' },
+                {
+                    label: 'Paste Diagram &Definition',
+                    accelerator: 'CmdOrCtrl+Shift+V',
+                    click: actions.pasteDefinition,
+                },
+            ],
+        },
         {
             label: '&View',
             submenu: [

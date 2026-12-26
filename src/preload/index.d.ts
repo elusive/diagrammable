@@ -37,10 +37,15 @@ export interface DiagrammableApi {
     document: {
         /** Asks to save unsaved changes first, then starts a new document. */
         new (): Promise<DocumentResult>;
-        /** Native open dialog. The file arrives through `onLoaded`. */
+        /** Native open dialog; also opens the definition inside an exported PNG or SVG. The file arrives through `onLoaded`. */
         open(): Promise<DocumentResult>;
         /** Opens a file from the recent list; any other path is refused. */
         openRecent(path: string): Promise<DocumentResult>;
+        /**
+         * Starts a new unsaved diagram from the clipboard: an image exported from Diagrammable
+         * (its embedded definition) or text such as alt text. Tells the user if there is none.
+         */
+        pasteDefinition(): Promise<DocumentResult>;
         /** Saves the text last passed to `sync`; asks for a name if the document has none. */
         save(): Promise<DocumentResult>;
         saveAs(): Promise<DocumentResult>;

@@ -3,12 +3,15 @@
 // Owning this here means native menu items, the window close button and the recovery draft all
 // work from one source of truth, and the renderer can never choose a path to write to.
 import { basename } from 'path';
+import { definitionFromPng, definitionFromText } from '../shared/definition';
 import { Channels } from '../shared/ipc-channels';
 import {
     FileError,
     addRecent,
     clearDraft,
+    isDefinitionImage,
     loadRecent,
+    readDefinitionFromImage,
     readDiagramFile,
     readDraft,
     removeRecent,
@@ -18,6 +21,13 @@ import {
 } from './file-store';
 
 const DEFAULT_DRAFT_DELAY_MS = 1000;
+const OPEN_FILTERS = [
+    { name: 'Diagrams and exported images', extensions: ['mmd', 'mermaid', 'png', 'svg'] },
+    { name: 'Mermaid diagrams', extensions: ['mmd', 'mermaid'] },
+    { name: 'Exported images', extensions: ['png', 'svg'] },
+    { name: 'Text files', extensions: ['txt', 'md'] },
+    { name: 'All files', extensions: ['*'] },
+];
 const FILTERS = [
     { name: 'Mermaid diagrams', extensions: ['mmd', 'mermaid'] },
     { name: 'Text files', extensions: ['txt', 'md'] },
@@ -33,6 +43,7 @@ const FILTERS = [
  * @param {(title: string) => void} deps.setTitle
  * @param {() => string} deps.newDocumentText  text of a fresh document
  * @param {(recent: string[]) => void} [deps.onRecentChanged]
+ * @param {() => Promise<{png?: Uint8Array, text?: string}>} [deps.readClipboard]
  * @param {number} [deps.draftDelayMs]  how long edits settle before the draft is written
  */
 export function createDocumentController(deps) {
@@ -133,7 +144,29 @@ export function createDocumentController(deps) {
         return state.path ? writeTo(state.path) : saveAs();
     }
 
+    /** A document that has no file yet, holding text taken from somewhere else. */
+    function loadAsUnsaved(content) {
+        state.path = null;
+        state.content = content;
+        state.savedContent = '';
+        send(Channels.DOC_LOADED, { content, ...snapshot() });
+        publishState();
+        return flushDraft();
+    }
+
     async function openPath(path) {
+        if (isDefinitionImage(path)) {
+            // The definition inside an exported image opens as a new, unsaved diagram.
+            let definition;
+            try {
+                definition = await readDefinitionFromImage(path);
+            } catch (error) {
+                await showError(error instanceof FileError ? error.message : 'Open failed.');
+                return { ok: false };
+            }
+            await loadAsUnsaved(definition);
+            return { ok: true, ...snapshot() };
+        }
         let content;
         try {
             content = await readDiagramFile(path);
@@ -180,12 +213,38 @@ export function createDocumentController(deps) {
             if (!(await confirmDiscard())) return { ok: false, canceled: true };
             const result = await dialog.showOpenDialog({
                 properties: ['openFile'],
-                filters: FILTERS,
+                filters: OPEN_FILTERS,
             });
             if (result.canceled || result.filePaths.length === 0) {
                 return { ok: false, canceled: true };
             }
             return openPath(result.filePaths[0]);
+        },
+
+        /**
+         * Starts a new unsaved diagram from the clipboard: an image exported from Diagrammable
+         * (its embedded definition), or text, such as alt text copied from a document.
+         */
+        async pasteDefinition() {
+            let clip;
+            try {
+                clip = (await deps.readClipboard?.()) ?? {};
+            } catch {
+                clip = {};
+            }
+            let definition = clip.png ? definitionFromPng(clip.png) : null;
+            if (definition === null) definition = definitionFromText(clip.text);
+            if (definition === null) {
+                await showError(
+                    clip.png
+                        ? 'The image on the clipboard has no diagram definition in it. Only images exported from Diagrammable carry one.'
+                        : 'There is no diagram text on the clipboard.'
+                );
+                return { ok: false };
+            }
+            if (!(await confirmDiscard())) return { ok: false, canceled: true };
+            await loadAsUnsaved(definition);
+            return { ok: true, ...snapshot() };
         },
 
         /** Only paths from the app's own recent list can be opened this way. */

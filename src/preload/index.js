@@ -31,6 +31,7 @@ const api = Object.freeze({
         new: () => ipcRenderer.invoke(Channels.DOC_NEW),
         open: () => ipcRenderer.invoke(Channels.DOC_OPEN),
         openRecent: (path) => ipcRenderer.invoke(Channels.DOC_OPEN_RECENT, String(path)),
+        pasteDefinition: () => ipcRenderer.invoke(Channels.DOC_PASTE_DEFINITION),
         save: () => ipcRenderer.invoke(Channels.DOC_SAVE),
         saveAs: () => ipcRenderer.invoke(Channels.DOC_SAVE_AS),
         sync: (content) => ipcRenderer.invoke(Channels.DOC_SYNC, String(content)),

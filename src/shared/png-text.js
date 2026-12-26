@@ -49,6 +49,7 @@ function eachChunk(bytes, visit) {
     let pos = 8;
     while (pos + 12 <= bytes.length) {
         const length = view.getUint32(pos);
+        if (pos + 12 + length > bytes.length) return; // truncated chunk: not trustworthy
         const type = String.fromCharCode(...bytes.subarray(pos + 4, pos + 8));
         if (visit(type, pos + 8, pos + 8 + length, pos) === false) return;
         pos += 12 + length;
@@ -84,12 +85,16 @@ export function readPngText(png, keyword) {
         if (type !== 'iTXt') return true;
         const data = png.subarray(start, end);
         const nul = data.indexOf(0);
+        // A keyword is 1 to 79 bytes and NUL-ended; anything else is a malformed chunk.
+        if (nul < 1 || nul > 79) return true;
         const name = String.fromCharCode(...data.subarray(0, nul));
         if (name !== keyword || data[nul + 1] !== 0) return true;
         // skip compression method, then language tag and translated keyword (each NUL-ended)
         let p = nul + 3;
         p = data.indexOf(0, p) + 1;
+        if (p === 0) return true;
         p = data.indexOf(0, p) + 1;
+        if (p === 0) return true;
         found = new TextDecoder().decode(data.subarray(p));
         return false;
     });

@@ -12,6 +12,7 @@ export const Channels = Object.freeze({
     DOC_OPEN_RECENT: 'document:open-recent',
     DOC_SAVE: 'document:save',
     DOC_SAVE_AS: 'document:save-as',
+    DOC_PASTE_DEFINITION: 'document:paste-definition',
     DOC_SYNC: 'document:sync',
     DOC_GET_STATE: 'document:get-state',
     DOC_GET_RECENT: 'document:get-recent',

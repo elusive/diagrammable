@@ -1,6 +1,6 @@
 // Turns the rendered diagram into files and clipboard content.
 
-import { DEFINITION_KEYWORD, embedPngText } from './png-text';
+import { DEFINITION_KEYWORD, embedPngText } from '../../../shared/png-text';
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 export const DEFINITION_NS = 'https://diagrammable.app/ns/definition';
