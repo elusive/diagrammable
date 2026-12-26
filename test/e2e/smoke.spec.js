@@ -61,7 +61,7 @@ test('the production page carries a strict content security policy', async () =>
 });
 
 test('every sample diagram renders', async () => {
-    const tabs = page.getByRole('tab');
+    const tabs = page.getByRole('tablist', { name: 'Diagram Type Selection' }).getByRole('tab');
     const count = await tabs.count();
     expect(count).toBeGreaterThanOrEqual(8);
     for (let i = 0; i < count; i++) {
@@ -75,7 +75,10 @@ test('every sample diagram renders', async () => {
 });
 
 test('launch, edit, preview and export a diagram', async () => {
-    await page.getByRole('tab', { name: 'Flowchart' }).click();
+    await page
+        .getByRole('tablist', { name: 'Diagram Type Selection' })
+        .getByRole('tab', { name: 'Flowchart' })
+        .click();
     await page.getByRole('button', { name: 'Use Selected' }).click();
     await expect(page.locator('#preview-container svg')).toBeVisible();
 
@@ -245,6 +248,52 @@ test('a definition can be opened from an exported image and pasted from the clip
         await page.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.getValue())
     ).toBe('sequenceDiagram\nZed->>Yan: pasted\n');
     await setText('graph LR\nStart --> Finish');
+});
+
+test('tabs keep each diagram separate and can be switched and closed', async () => {
+    const tablist = page.getByRole('tablist', { name: 'Open diagrams' });
+    const tabs = tablist.getByRole('tab');
+    const editorText = () =>
+        page.evaluate(() => document.querySelector('.CodeMirror').CodeMirror.getValue());
+    await app.evaluate(({ dialog }) => {
+        dialog.showMessageBox = async () => ({ response: 1 }); // Don't Save
+    });
+
+    // earlier tests left: the starting diagram, opened.mmd (saved as copy.mmd), and two untitled ones
+    const before = await tabs.count();
+    expect(before).toBeGreaterThanOrEqual(3);
+    await tablist.getByRole('tab', { name: 'copy.mmd' }).click();
+    await expect(tablist.getByRole('tab', { name: 'copy.mmd' })).toHaveAttribute(
+        'aria-selected',
+        'true'
+    );
+    expect(await editorText()).toContain('Bob-->>Alice: Hi');
+    await expect(page.locator('#preview-container')).toContainText('Alice');
+
+    // a new tab starts a fresh diagram without touching the others
+    await page.getByRole('button', { name: 'New tab' }).click();
+    await expect(tabs).toHaveCount(before + 1);
+    expect(await editorText()).not.toContain('Bob-->>Alice');
+    await tablist.getByRole('tab', { name: 'copy.mmd' }).click();
+    expect(await editorText()).toContain('Bob-->>Alice: Hi');
+
+    // arrow keys move through the tabs, one at a time, and focus follows
+    const labels = tabs;
+    const total = await labels.count();
+    await labels.nth(0).click();
+    await labels.nth(0).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(labels.nth(1)).toBeFocused();
+    await expect(labels.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowRight');
+    await expect(labels.nth(2 % total)).toBeFocused();
+    await expect(labels.nth(2 % total)).toHaveAttribute('aria-selected', 'true');
+    await tablist.getByRole('tab', { name: 'copy.mmd' }).click();
+
+    // closing a tab removes it
+    await page.getByRole('button', { name: 'Close copy.mmd' }).click();
+    await expect(tabs).toHaveCount(before);
+    await expect(tablist.getByRole('tab', { name: 'copy.mmd' })).toHaveCount(0);
 });
 
 test('the Guide page is local content', async () => {

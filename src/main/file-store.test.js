@@ -96,22 +96,38 @@ describe('recent files', () => {
 });
 
 describe('draft', () => {
-    it('round-trips and clears', async () => {
+    it('round-trips every unsaved document and clears', async () => {
         const file = join(dir, 'draft.json');
         expect(await readDraft(file)).toBeNull();
-        await writeDraft(file, { content: 'graph TD', path: join(dir, 'a.mmd'), savedAt: 5 });
+        await writeDraft(file, {
+            docs: [{ content: 'graph TD', path: join(dir, 'a.mmd') }, { content: 'pie' }],
+            savedAt: 5,
+        });
         expect(await readDraft(file)).toEqual({
-            content: 'graph TD',
-            path: join(dir, 'a.mmd'),
+            docs: [
+                { content: 'graph TD', path: join(dir, 'a.mmd') },
+                { content: 'pie', path: null },
+            ],
             savedAt: 5,
         });
         await clearDraft(file);
         expect(await readDraft(file)).toBeNull();
     });
 
+    it('still reads the older single-document format', async () => {
+        const file = join(dir, 'draft.json');
+        writeFileSync(file, JSON.stringify({ content: 'old', path: null, savedAt: 1 }));
+        expect(await readDraft(file)).toEqual({
+            docs: [{ content: 'old', path: null }],
+            savedAt: 1,
+        });
+    });
+
     it('ignores malformed drafts', async () => {
         const file = join(dir, 'draft.json');
         writeFileSync(file, JSON.stringify({ content: 42 }));
+        expect(await readDraft(file)).toBeNull();
+        writeFileSync(file, JSON.stringify({ docs: [{ content: 1 }, null] }));
         expect(await readDraft(file)).toBeNull();
     });
 });

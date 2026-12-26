@@ -18,7 +18,8 @@ export const createInitialState = (persisted = {}) => ({
     config: defaultConfig,
     selected: undefined,
     type: DiagramType.FLOW_CHART,
-    document: { path: null, name: 'Untitled', dirty: false },
+    codeDocId: null,
+    document: { path: null, name: 'Untitled', dirty: false, activeId: 0, tabs: [] },
     ...persisted,
 });
 
@@ -42,7 +43,10 @@ export const GlobalContextProvider = ({ children }) => {
             .getState()
             .then((payload) => dispatch({ type: ActionType.SET_DOCUMENT, payload }));
         const offLoaded = documents.onLoaded(({ content, ...documentState }) => {
-            dispatch({ type: ActionType.LOAD_DOCUMENT, payload: content });
+            dispatch({
+                type: ActionType.LOAD_DOCUMENT,
+                payload: { content, id: documentState.activeId },
+            });
             dispatch({ type: ActionType.SET_DOCUMENT, payload: documentState });
         });
         const offState = documents.onState((payload) =>
@@ -54,10 +58,13 @@ export const GlobalContextProvider = ({ children }) => {
         };
     }, []);
 
+    // Each report names its tab, so wait until the editor knows which tab its text is from:
+    // a report without one could land in a tab opened in the meantime.
     const codeText = state.code.join('\n');
     useEffect(() => {
-        window.api?.document?.sync(codeText);
-    }, [codeText]);
+        if (state.codeDocId === null) return;
+        window.api?.document?.sync(codeText, state.codeDocId);
+    }, [codeText, state.codeDocId]);
 
     const value = useMemo(
         () => ({

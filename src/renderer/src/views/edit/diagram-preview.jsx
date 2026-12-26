@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import Constants from '../../constants';
+import { GlobalContext } from '../../context/GlobalContext';
 import { applyTransform, panBy, zoomBy } from '../../components/pan-zoom';
 import { renderDiagram } from '../../services/mermaid';
 import { describeSyntaxError } from '../../services/syntax-error';
@@ -8,6 +9,12 @@ import { describeSyntaxError } from '../../services/syntax-error';
 const DiagramPreview = (props) => {
     const { code, config, onStatus } = props;
     const containerRef = useRef(null);
+    const { document: doc } = useContext(GlobalContext);
+    const activeId = doc?.activeId;
+    const activeIdRef = useRef(activeId);
+    activeIdRef.current = activeId;
+    // which tab the picture on screen belongs to
+    const renderedFor = useRef(null);
     const onStatusRef = useRef(onStatus);
     onStatusRef.current = onStatus;
     const hasRender = useRef(false);
@@ -21,14 +28,21 @@ const DiagramPreview = (props) => {
                 containerRef.current.replaceChildren(fragment);
                 // what this picture was drawn from, for exports
                 containerRef.current.dataset.definition = code;
+                renderedFor.current = activeIdRef.current;
                 // keep the current pan/zoom when the diagram is re-rendered
                 applyTransform();
                 hasRender.current = true;
                 onStatusRef.current?.({ error: null, hasRender: true });
             })
             .catch((error) => {
-                // Invalid syntax: leave the last good render on screen and report what is wrong.
+                // Invalid syntax: leave the last good render on screen and report what is wrong,
+                // but only this tab's: another tab's picture must not be shown or exported here.
                 if (cancelled) return;
+                if (hasRender.current && renderedFor.current !== activeIdRef.current) {
+                    containerRef.current?.replaceChildren();
+                    if (containerRef.current) delete containerRef.current.dataset.definition;
+                    hasRender.current = false;
+                }
                 onStatusRef.current?.({
                     error: describeSyntaxError(error, code),
                     hasRender: hasRender.current,
@@ -37,7 +51,7 @@ const DiagramPreview = (props) => {
         return () => {
             cancelled = true;
         };
-    }, [code, config]);
+    }, [code, config, activeId]);
 
     // drag to pan, mouse wheel to zoom
     useEffect(() => {
