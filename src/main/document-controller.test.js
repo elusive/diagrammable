@@ -393,3 +393,79 @@ describe('tabs', () => {
         ]);
     });
 });
+
+describe('tabs under concurrent actions', () => {
+    const openFile = async (name, text) => {
+        const path = join(dir, name);
+        writeFileSync(path, text);
+        dialog.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [path] });
+        await controller.open();
+        return path;
+    };
+
+    it('applies a report to the tab it names, not the one that is active by now', async () => {
+        await openFile('a.mmd', 'one');
+        const [first, second] = controller.getState().tabs;
+        controller.switchTo(first.id);
+        // a report for the second tab arrives after the switch
+        controller.sync('edited second', second.id);
+        const tabs = controller.getState().tabs;
+        expect(tabs[0]).toMatchObject({ dirty: false });
+        expect(tabs[1]).toMatchObject({ dirty: true });
+        controller.sync('late', 999); // a closed tab is ignored
+        expect(controller.getState().tabs.map((t) => t.dirty)).toEqual([false, true]);
+        controller.switchTo(second.id);
+        expect(sent.at(-2)[1].content).toBe('edited second');
+    });
+
+    it('saves the tab being closed even if another tab became active during the prompt', async () => {
+        const pathA = await openFile('a.mmd', 'one');
+        const [first, second] = controller.getState().tabs; // second is a.mmd, active
+        controller.sync('edited a', second.id);
+        controller.switchTo(first.id);
+        controller.sync('edited untitled', first.id);
+        // close a.mmd (activating it); while the prompt is open a different tab becomes active
+        dialog.showMessageBox.mockReset();
+        dialog.showMessageBox.mockImplementationOnce(async () => {
+            controller.switchTo(first.id);
+            return { response: 0 }; // Save
+        });
+        const result = await controller.closeTab(second.id);
+        expect(result.ok).toBe(true);
+        expect(readFileSync(pathA, 'utf8')).toBe('edited a');
+    });
+
+    it('two close requests for the same dirty tab remove only that tab', async () => {
+        await openFile('a.mmd', 'one');
+        await openFile('b.mmd', 'two');
+        const [, a, b] = controller.getState().tabs;
+        controller.sync('edited b', b.id);
+        choose(1, 1); // Don't Save, twice
+        const [one, two] = await Promise.all([
+            controller.closeTab(b.id),
+            controller.closeTab(b.id),
+        ]);
+        expect([one.ok, two.ok].sort()).toEqual([false, true]);
+        expect(controller.getState().tabs.map((t) => t.name)).toEqual(['Untitled', 'a.mmd']);
+        expect(a.id).toBeDefined();
+    });
+
+    it('refuses to save a tab over a file another tab has open', async () => {
+        const path = await openFile('a.mmd', 'original');
+        await controller.newDocument();
+        controller.sync('different');
+        dialog.showSaveDialog.mockResolvedValue({ canceled: false, filePath: path });
+        dialog.showMessageBox.mockClear();
+        expect((await controller.saveAs()).ok).toBe(false);
+        expect(readFileSync(path, 'utf8')).toBe('original');
+        expect(dialog.showMessageBox).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: expect.stringMatching(/already open in another tab/),
+            })
+        );
+        // saving a tab over its own file is still fine
+        controller.switchTo(controller.getState().tabs[1].id);
+        controller.sync('changed');
+        expect((await controller.saveAs()).ok).toBe(true);
+    });
+});

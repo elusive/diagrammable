@@ -36,7 +36,8 @@ const api = Object.freeze({
         closeTab: (id) => ipcRenderer.invoke(Channels.DOC_CLOSE_TAB, Number(id)),
         save: () => ipcRenderer.invoke(Channels.DOC_SAVE),
         saveAs: () => ipcRenderer.invoke(Channels.DOC_SAVE_AS),
-        sync: (content) => ipcRenderer.invoke(Channels.DOC_SYNC, String(content)),
+        sync: (content, id) =>
+            ipcRenderer.invoke(Channels.DOC_SYNC, String(content), id == null ? null : Number(id)),
         getState: () => ipcRenderer.invoke(Channels.DOC_GET_STATE),
         getRecent: () => ipcRenderer.invoke(Channels.DOC_GET_RECENT),
         getDraft: () => ipcRenderer.invoke(Channels.DOC_GET_DRAFT),

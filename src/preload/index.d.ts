@@ -58,8 +58,11 @@ export interface DiagrammableApi {
         /** Saves the text last passed to `sync`; asks for a name if the document has none. */
         save(): Promise<DocumentResult>;
         saveAs(): Promise<DocumentResult>;
-        /** Tells the main process what the editor holds. Call on every change. */
-        sync(content: string): Promise<void>;
+        /**
+         * Tells the main process what the editor holds for a tab (`id`, the tab the text was
+         * loaded for). Call on every change. Without an id it means the active tab.
+         */
+        sync(content: string, id?: number | null): Promise<void>;
         getState(): Promise<DocumentState>;
         getRecent(): Promise<string[]>;
         /** An autosave draft left behind by a crash or forced quit, if there is one. */
