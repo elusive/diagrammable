@@ -424,6 +424,28 @@ describe('tabs', () => {
             { name: 'Untitled', dirty: true },
         ]);
     });
+
+    it('closing during a restore waits for it and asks about every restored tab', async () => {
+        writeFileSync(
+            join(dir, 'draft.json'),
+            JSON.stringify({
+                docs: [
+                    { content: 'pie\n"a": 1', path: null },
+                    { content: 'pie\n"b": 2', path: null },
+                ],
+                savedAt: 1,
+            })
+        );
+        const next = make();
+        await next.init();
+        next.sync('graph TD\nA-->B');
+        choose(1, 1); // Don't Save, twice
+        const restoring = next.restoreDraft();
+        const closing = next.confirmClose();
+        await restoring;
+        expect(await closing).toBe(true);
+        expect(dialog.showMessageBox).toHaveBeenCalledTimes(2);
+    });
 });
 
 describe('tabs under concurrent actions', () => {

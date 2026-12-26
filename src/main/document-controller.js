@@ -61,6 +61,9 @@ export function createDocumentController(deps) {
     let active = docs[0];
     let draftTimer = null;
     let recent = [];
+    // While a draft is being restored, the file on disk is the only full copy of the tabs not
+    // yet reopened, so nothing may overwrite it until every entry is back.
+    let restoring = false;
     // Opens and pastes still reading a file or the clipboard. Closing the window waits for
     // them, since each may be about to add an unsaved tab that must be asked about too.
     const operations = new Set();
@@ -102,6 +105,7 @@ export function createDocumentController(deps) {
     async function flushDraft() {
         clearTimeout(draftTimer);
         draftTimer = null;
+        if (restoring) return;
         const unsaved = docs.filter(dirtyOf);
         if (unsaved.length > 0) {
             await writeDraft(files.draft, { docs: unsaved }).catch(() => {});
@@ -270,6 +274,31 @@ export function createDocumentController(deps) {
         return { ok: true, ...snapshot() };
     }
 
+    async function restoreDraft() {
+        const draft = await readDraft(files.draft);
+        if (!draft) return { ok: false };
+        restoring = true;
+        try {
+            for (const d of draft.docs) {
+                let saved = '';
+                if (d.path) saved = await readDiagramFile(d.path).catch(() => null);
+                // if the original file is gone the draft becomes an unsaved new document
+                const path = saved === null ? null : d.path;
+                const existing = path && docs.find((x) => x.path === path);
+                if (existing) {
+                    existing.content = d.content;
+                    activate(existing);
+                } else {
+                    await addTab(path, d.content, saved ?? '');
+                }
+            }
+        } finally {
+            restoring = false;
+        }
+        await flushDraft();
+        return { ok: true, ...snapshot() };
+    }
+
     function switchBy(step) {
         if (docs.length < 2) return { ok: true, ...snapshot() };
         const index = (docs.indexOf(active) + step + docs.length) % docs.length;
@@ -356,25 +385,7 @@ export function createDocumentController(deps) {
         },
 
         /** Reopens every document that had unsaved changes, each as a tab with those changes. */
-        async restoreDraft() {
-            const draft = await readDraft(files.draft);
-            if (!draft) return { ok: false };
-            for (const d of draft.docs) {
-                let saved = '';
-                if (d.path) saved = await readDiagramFile(d.path).catch(() => null);
-                // if the original file is gone the draft becomes an unsaved new document
-                const path = saved === null ? null : d.path;
-                const existing = path && docs.find((x) => x.path === path);
-                if (existing) {
-                    existing.content = d.content;
-                    activate(existing);
-                } else {
-                    await addTab(path, d.content, saved ?? '');
-                }
-            }
-            await flushDraft();
-            return { ok: true, ...snapshot() };
-        },
+        restoreDraft: () => track(restoreDraft()),
 
         async discardDraft() {
             await clearDraft(files.draft);
