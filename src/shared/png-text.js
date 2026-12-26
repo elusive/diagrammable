@@ -49,6 +49,7 @@ function eachChunk(bytes, visit) {
     let pos = 8;
     while (pos + 12 <= bytes.length) {
         const length = view.getUint32(pos);
+        if (pos + 12 + length > bytes.length) return; // truncated chunk: not trustworthy
         const type = String.fromCharCode(...bytes.subarray(pos + 4, pos + 8));
         if (visit(type, pos + 8, pos + 8 + length, pos) === false) return;
         pos += 12 + length;
