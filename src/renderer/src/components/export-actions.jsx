@@ -1,8 +1,9 @@
-import React, { useContext, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import Constants from '../constants';
 import { GlobalContext } from '../context/GlobalContext';
 import { ExportCard } from './styled';
-import { panBy, zoomBy, reset } from './pan-zoom';
+import { fit, onViewportChange, panBy, reset, getViewport, zoomAboutCenter } from './pan-zoom';
+import { zoomLabel } from './viewport';
 import { CopyIcon, FileMediaIcon, ImageIcon, FileCodeIcon } from '@primer/octicons-react';
 import {
     ChevronLeftIcon,
@@ -10,7 +11,7 @@ import {
     ChevronDownIcon,
     ChevronUpIcon,
 } from '@primer/octicons-react';
-import { ZoomInIcon, ZoomOutIcon, SyncIcon } from '@primer/octicons-react';
+import { ZoomInIcon, ZoomOutIcon, ScreenFullIcon } from '@primer/octicons-react';
 import {
     BACKGROUNDS,
     ExportError,
@@ -25,6 +26,8 @@ const ExportsContainer = () => {
     const [options, setOptions] = useState(loadOptions);
     const [message, setMessage] = useState('');
     const busy = useRef(false);
+    const [zoom, setZoom] = useState(() => zoomLabel(getViewport()));
+    useEffect(() => onViewportChange((v) => setZoom(zoomLabel(v))), []);
 
     const changeOption = (key, value) => {
         const next = { ...options, [key]: key === 'scale' ? Number(value) : value };
@@ -82,9 +85,8 @@ const ExportsContainer = () => {
         });
 
     // zoom & pan state is shared with the preview, see pan-zoom.js
-    const resetView = () => reset();
     const doMove = (vertical, horizontal) => panBy(horizontal, vertical);
-    const doZoom = (value) => zoomBy(1 + value);
+    const doZoom = (value) => zoomAboutCenter(1 + value);
 
     return (
         <React.Fragment>
@@ -105,8 +107,13 @@ const ExportsContainer = () => {
                         >
                             <ZoomOutIcon />
                         </button>
-                        <button className="btn button reset" aria-label="Reset" onClick={resetView}>
-                            <SyncIcon />
+                        <button
+                            className="btn button fit"
+                            aria-label="Fit diagram to view"
+                            title="Fit to view (F)"
+                            onClick={() => fit()}
+                        >
+                            <ScreenFullIcon />
                         </button>
                         <button
                             className="btn button up"
@@ -135,6 +142,17 @@ const ExportsContainer = () => {
                             onClick={() => doMove(0, 10)}
                         >
                             <ChevronRightIcon />
+                        </button>
+                    </div>
+
+                    <div className="zoom-status">
+                        <button
+                            className="btn button reset"
+                            aria-label="Reset zoom to 100%"
+                            title="Reset zoom to 100% (0)"
+                            onClick={() => reset()}
+                        >
+                            {zoom}
                         </button>
                     </div>
 

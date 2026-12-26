@@ -27,3 +27,32 @@ export const zoomViewport = (viewport, factor, cx = 0, cy = 0) => {
 };
 
 export const viewportTransform = ({ x, y, zoom }) => `translate(${x}px, ${y}px) scale(${zoom})`;
+
+// "Fit" will enlarge a small diagram, but not beyond this.
+export const FIT_MAX_ZOOM = 2;
+
+/**
+ * The viewport that shows all of `content` inside `container` (both `{ width, height }` in
+ * pixels), centred, with `padding` around it. `origin` is where the content's untransformed
+ * top-left corner sits inside the container.
+ */
+export const fitViewport = (content, container, padding = 16, origin = { x: 0, y: 0 }) => {
+    if (!(content.width > 0 && content.height > 0 && container.width > 0 && container.height > 0)) {
+        return initialViewport;
+    }
+    const room = {
+        width: Math.max(container.width - 2 * padding, 1),
+        height: Math.max(container.height - 2 * padding, 1),
+    };
+    const zoom = Math.min(
+        Math.max(ZOOM_MIN, Math.min(room.width / content.width, room.height / content.height)),
+        FIT_MAX_ZOOM
+    );
+    return {
+        zoom,
+        x: (container.width - content.width * zoom) / 2 - origin.x,
+        y: (container.height - content.height * zoom) / 2 - origin.y,
+    };
+};
+
+export const zoomLabel = (viewport) => `${Math.round(viewport.zoom * 100)}%`;

@@ -296,6 +296,57 @@ test('tabs keep each diagram separate and can be switched and closed', async () 
     await expect(tablist.getByRole('tab', { name: 'copy.mmd' })).toHaveCount(0);
 });
 
+test('each tab remembers its own zoom, and the diagram can be fitted or reset', async () => {
+    const tabs = page.getByRole('tablist', { name: 'Open diagrams' }).getByRole('tab');
+    const zoom = page.getByRole('button', { name: 'Reset zoom to 100%' });
+    const preview = page.locator('#preview-container');
+    const insideView = () =>
+        page.evaluate(() => {
+            const box = document.querySelector('#graph-div').getBoundingClientRect();
+            const view = document.querySelector('#preview-container').getBoundingClientRect();
+            return (
+                box.left >= view.left - 1 &&
+                box.right <= view.right + 1 &&
+                box.top >= view.top - 1 &&
+                box.bottom <= view.bottom + 1
+            );
+        });
+
+    // a new diagram starts fitted to the view
+    await page.getByRole('button', { name: 'New tab' }).click();
+    await expect(preview.locator('svg')).toBeVisible();
+    const fitted = await zoom.textContent();
+    await expect.poll(insideView).toBe(true);
+
+    // keys zoom about the middle of the view
+    await preview.focus();
+    await page.keyboard.press('+');
+    await page.keyboard.press('+');
+    await expect(zoom).not.toHaveText(fitted);
+    const zoomedIn = await zoom.textContent();
+
+    // wheel zoom works too, and the other tab keeps its own zoom
+    const tabIndex = (await tabs.count()) - 1;
+    await page.getByRole('button', { name: 'New tab' }).click();
+    await expect(tabs).toHaveCount(tabIndex + 2);
+    await expect(zoom).toHaveText(fitted);
+    await tabs.nth(tabIndex).click();
+    await expect(zoom).toHaveText(zoomedIn);
+
+    await preview.hover();
+    await page.mouse.wheel(0, -200);
+    await expect(zoom).not.toHaveText(zoomedIn);
+
+    // F fits again, 0 goes to 100%
+    await preview.focus();
+    await page.keyboard.press('f');
+    await expect(zoom).toHaveText(fitted);
+    await page.keyboard.press('0');
+    await expect(zoom).toHaveText('100%');
+    await page.getByRole('button', { name: 'Fit diagram to view' }).click();
+    await expect(zoom).toHaveText(fitted);
+});
+
 test('the Guide page is local content', async () => {
     await page.evaluate(() => (window.location.hash = '#/guide'));
     await expect(page.getByRole('heading', { name: 'User Guide' })).toBeVisible();
