@@ -20,9 +20,11 @@ const DiagramPreview = (props) => {
     const { code, config, onStatus } = props;
     const containerRef = useRef(null);
     const { document: doc } = useContext(GlobalContext);
-    const activeId = doc.activeId;
+    const activeId = doc?.activeId;
     const activeIdRef = useRef(activeId);
     activeIdRef.current = activeId;
+    // which tab the picture on screen belongs to
+    const renderedFor = useRef(null);
     const onStatusRef = useRef(onStatus);
     onStatusRef.current = onStatus;
     const hasRender = useRef(false);
@@ -36,6 +38,7 @@ const DiagramPreview = (props) => {
                 containerRef.current.replaceChildren(fragment);
                 // what this picture was drawn from, for exports
                 containerRef.current.dataset.definition = code;
+                renderedFor.current = activeIdRef.current;
                 // A tab's first render fills the view; after that its pan/zoom is kept.
                 if (hasView(activeIdRef.current)) applyTransform();
                 else fit();
@@ -43,8 +46,14 @@ const DiagramPreview = (props) => {
                 onStatusRef.current?.({ error: null, hasRender: true });
             })
             .catch((error) => {
-                // Invalid syntax: leave the last good render on screen and report what is wrong.
+                // Invalid syntax: leave the last good render on screen and report what is wrong,
+                // but only this tab's: another tab's picture must not be shown or exported here.
                 if (cancelled) return;
+                if (hasRender.current && renderedFor.current !== activeIdRef.current) {
+                    containerRef.current?.replaceChildren();
+                    if (containerRef.current) delete containerRef.current.dataset.definition;
+                    hasRender.current = false;
+                }
                 onStatusRef.current?.({
                     error: describeSyntaxError(error, code),
                     hasRender: hasRender.current,
@@ -59,7 +68,7 @@ const DiagramPreview = (props) => {
     useEffect(() => {
         showView(activeId);
     }, [activeId]);
-    const tabIds = doc.tabs?.map((t) => t.id).join(',');
+    const tabIds = doc?.tabs?.map((t) => t.id).join(',');
     useEffect(() => {
         forgetViewsExcept((tabIds ?? '').split(',').filter(Boolean).map(Number));
     }, [tabIds]);

@@ -117,4 +117,21 @@ describe('diagram type names', () => {
             payload
         );
     });
+
+    it('SET_DOCUMENT binds the startup text to the first tab, and only until a load', () => {
+        const first = AppReducer(initial, {
+            type: ActionType.SET_DOCUMENT,
+            payload: { activeId: 1, tabs: [] },
+        });
+        expect(first.codeDocId).toBe(1);
+        const loaded = AppReducer(first, {
+            type: ActionType.LOAD_DOCUMENT,
+            payload: { content: 'pie', id: 2 },
+        });
+        const later = AppReducer(loaded, {
+            type: ActionType.SET_DOCUMENT,
+            payload: { activeId: 3, tabs: [] },
+        });
+        expect(later.codeDocId).toBe(2);
+    });
 });
