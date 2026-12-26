@@ -42,8 +42,14 @@ export const AppReducer = (state, action) => {
             };
         }
         case ActionType.SET_DOCUMENT:
-            // payload is { path, name, dirty }, as reported by the main process
-            return { ...state, document: action.payload };
+            // payload is { path, name, dirty, activeId, tabs }, as reported by the main process.
+            // Until a document has been loaded, the editor holds the startup text, which belongs
+            // to the tab the main process first reports.
+            return {
+                ...state,
+                document: action.payload,
+                codeDocId: state.codeDocId ?? action.payload?.activeId ?? null,
+            };
         default:
             return state;
     }

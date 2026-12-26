@@ -54,4 +54,18 @@ describe('png text chunks', () => {
         expect(readPngText(new Uint8Array([1, 2, 3]), 'A')).toBeNull();
         expect(() => embedPngText(new Uint8Array([1, 2, 3]), { A: 'b' })).toThrow(/Not a PNG/);
     });
+
+    it('skips a malformed text chunk with no keyword end, even a large one', () => {
+        const data = new Uint8Array(200000).fill(0x41);
+        const chunk = new Uint8Array(12 + data.length);
+        new DataView(chunk.buffer).setUint32(0, data.length);
+        chunk.set([0x69, 0x54, 0x58, 0x74], 4); // iTXt
+        chunk.set(data, 8);
+        const iend = PNG.length - 12;
+        const png = new Uint8Array(PNG.length + chunk.length);
+        png.set(PNG.subarray(0, iend));
+        png.set(chunk, iend);
+        png.set(PNG.subarray(iend), iend + chunk.length);
+        expect(readPngText(png, DEFINITION_KEYWORD)).toBeNull();
+    });
 });
