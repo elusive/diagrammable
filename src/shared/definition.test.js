@@ -12,6 +12,14 @@ describe('definitionFromText', () => {
         expect(definitionFromText(text)).toBe('graph LR\n  A --> B\n');
     });
 
+    it('treats an empty mermaid block as nothing, and does not run into a later block', () => {
+        expect(definitionFromText('```mermaid\n```')).toBeNull();
+        expect(definitionFromText('```mermaid\n```\nsome prose\n```js\ncode\n```')).toBeNull();
+        expect(definitionFromText('```mermaid\npie\n"a": 1\n```\ntext\n```mermaid\nfoo\n```')).toBe(
+            'pie\n"a": 1\n'
+        );
+    });
+
     it('returns null for blank or non-text input', () => {
         expect(definitionFromText('  \n ')).toBeNull();
         expect(definitionFromText(undefined)).toBeNull();
@@ -26,8 +34,9 @@ describe('definitionFromSvg', () => {
         expect(definitionFromSvg(svg)).toBe('graph TD\n A["Café & co"] --> B\n');
     });
 
-    it('falls back to <desc> and returns null when there is neither', () => {
-        expect(definitionFromSvg('<svg><desc>pie\n"a": 1</desc></svg>')).toBe('pie\n"a": 1\n');
+    it('does not take an ordinary description for a diagram', () => {
+        expect(definitionFromSvg('<svg><desc>A red circle</desc></svg>')).toBeNull();
+        expect(definitionFromSvg('<svg><desc>pie\n"a": 1</desc></svg>')).toBeNull();
         expect(definitionFromSvg('<svg><g/></svg>')).toBeNull();
     });
 });
@@ -44,5 +53,11 @@ describe('definitionFromPng', () => {
         const out = embedPngText(PNG, { [DEFINITION_KEYWORD]: 'graph TD\n  A[日本] --> B' });
         expect(definitionFromPng(out)).toBe('graph TD\n  A[日本] --> B\n');
         expect(definitionFromPng(PNG)).toBeNull();
+    });
+
+    it('ignores a text chunk that is cut off', () => {
+        const out = embedPngText(PNG, { [DEFINITION_KEYWORD]: 'graph TD\n  A --> B' });
+        const iend = out.length - 12;
+        expect(definitionFromPng(out.subarray(0, iend - 5))).toBeNull();
     });
 });

@@ -13,7 +13,8 @@ const normalize = (text) => text.replace(/\r\n?/g, '\n').replace(/^\ufeff/, '');
 export function definitionFromText(text) {
     if (typeof text !== 'string') return null;
     const clean = normalize(text);
-    const fenced = /(?:^|\n)[ \t]*```[ \t]*mermaid[^\n]*\n([\s\S]*?)\n[ \t]*```/i.exec(clean);
+    // The closing fence is a line of its own, so an empty block is empty rather than unmatched.
+    const fenced = /^[ \t]*```[ \t]*mermaid[^\n]*\n([\s\S]*?)^[ \t]*```[ \t]*$/im.exec(clean);
     const body = (fenced ? fenced[1] : clean).replace(/\s+$/, '');
     return body.trim() === '' ? null : `${body}\n`;
 }
@@ -31,15 +32,16 @@ const unescapeXml = (s) =>
         return ENTITIES[name] ?? match;
     });
 
-/** Definition embedded by the SVG export (`<metadata>` carrier, `<desc>` as a fallback). */
+/**
+ * Definition embedded by the SVG export (the `<metadata>` carrier). An ordinary `<desc>` is not
+ * enough: any SVG may describe itself in words, and that must not be loaded as a diagram.
+ */
 export function definitionFromSvg(markup) {
     if (typeof markup !== 'string') return null;
     const carrier = new RegExp(
         `<definition[^>]*xmlns="${DEFINITION_NS.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}"[^>]*>([\\s\\S]*?)</definition>`
     ).exec(markup);
-    const desc = /<desc[^>]*>([\s\S]*?)<\/desc>/.exec(markup);
-    const raw = carrier?.[1] ?? desc?.[1];
-    return raw === undefined ? null : definitionFromText(unescapeXml(raw));
+    return carrier ? definitionFromText(unescapeXml(carrier[1])) : null;
 }
 
 /** Definition embedded by the PNG export. */

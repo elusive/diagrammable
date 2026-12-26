@@ -297,7 +297,10 @@ describe('definitions from the clipboard and from images', () => {
         const png = join(dir, 'x.png');
         writeFileSync(png, PNG_WITH_DEFINITION);
         const svg = join(dir, 'x.svg');
-        writeFileSync(svg, '<svg><desc>pie\n"a": 1</desc></svg>');
+        writeFileSync(
+            svg,
+            '<svg><metadata><definition xmlns="https://diagrammable.app/ns/definition">pie\n"a": 1</definition></metadata></svg>'
+        );
         const plain = join(dir, 'plain.png');
         writeFileSync(plain, PLAIN_PNG);
 
