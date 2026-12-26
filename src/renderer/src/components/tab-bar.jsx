@@ -1,4 +1,5 @@
 import { useContext, useRef } from 'react';
+import { useHistory } from 'react-router-dom';
 import { GlobalContext } from '../context/GlobalContext';
 
 /** The open diagrams. The main process owns the list; clicking only asks it to switch or close. */
@@ -6,14 +7,21 @@ const TabBar = () => {
     const { document: doc } = useContext(GlobalContext);
     const documents = window.api?.document;
     const labels = useRef({});
+    const history = useHistory();
     if (!documents || !doc.tabs) return null;
+
+    // The bar also shows on the guide and the diagram picker; choosing a tab shows its diagram.
+    const showEditor = (result) => {
+        if (result?.ok && history.location.pathname !== '/edit') history.push('/edit');
+    };
+    const switchTo = (id) => documents.switchTab(id).then(showEditor);
 
     const onKeyDown = (e, index) => {
         const move = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
         if (!move) return;
         e.preventDefault();
         const next = doc.tabs[(index + move + doc.tabs.length) % doc.tabs.length];
-        documents.switchTab(next.id);
+        switchTo(next.id);
         // keep the keyboard on the tab just chosen, so repeated arrows keep moving
         labels.current[next.id]?.focus();
     };
@@ -37,7 +45,7 @@ const TabBar = () => {
                                 tabIndex={selected ? 0 : -1}
                                 title={tab.path ?? tab.name}
                                 className="doc-tab-label"
-                                onClick={() => documents.switchTab(tab.id)}
+                                onClick={() => switchTo(tab.id)}
                                 onKeyDown={(e) => onKeyDown(e, index)}
                             >
                                 {tab.dirty ? '\u2022 ' : ''}
@@ -60,7 +68,7 @@ const TabBar = () => {
                 className="doc-tab-new"
                 aria-label="New tab"
                 title="New tab (Ctrl+N)"
-                onClick={() => documents.new()}
+                onClick={() => documents.new().then(showEditor)}
             >
                 +
             </button>

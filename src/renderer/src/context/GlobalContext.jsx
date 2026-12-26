@@ -58,8 +58,11 @@ export const GlobalContextProvider = ({ children }) => {
         };
     }, []);
 
+    // Each report names its tab, so wait until the editor knows which tab its text is from:
+    // a report without one could land in a tab opened in the meantime.
     const codeText = state.code.join('\n');
     useEffect(() => {
+        if (state.codeDocId === null) return;
         window.api?.document?.sync(codeText, state.codeDocId);
     }, [codeText, state.codeDocId]);
 

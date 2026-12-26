@@ -152,6 +152,21 @@ describe('open', () => {
         );
     });
 
+    it('two overlapping opens of the same recent file give one tab', async () => {
+        const path = join(dir, 'twice.mmd');
+        writeFileSync(path, 'pie\n"a": 1');
+        dialog.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [path] });
+        await controller.open();
+        choose(1);
+        await controller.closeTab();
+        const results = await Promise.all([
+            controller.openRecent(path),
+            controller.openRecent(path),
+        ]);
+        expect(results.map((r) => r.ok)).toEqual([true, true]);
+        expect(controller.getState().tabs.filter((t) => t.path === path)).toHaveLength(1);
+    });
+
     it('only opens recent paths from its own list', async () => {
         const path = join(dir, 'secret.txt');
         writeFileSync(path, 'x');
@@ -195,6 +210,20 @@ describe('unsaved changes', () => {
         dialog.showSaveDialog.mockResolvedValue({ canceled: false, filePath: join(dir, 's.mmd') });
         expect((await controller.closeTab()).ok).toBe(true);
         expect(readFileSync(join(dir, 's.mmd'), 'utf8')).toBe('edited');
+    });
+
+    it('closing the window also asks about a tab that a paste under way adds', async () => {
+        controller.sync('graph TD\nA-->B'); // back to the saved text: nothing unsaved yet
+        let finishRead;
+        clip = new Promise((resolve) => (finishRead = resolve));
+        const pasting = controller.pasteDefinition();
+        choose(2); // Cancel
+        const closing = controller.confirmClose();
+        finishRead({ text: 'pie\n"a": 1' });
+        await pasting;
+        expect(await closing).toBe(false);
+        expect(dialog.showMessageBox).toHaveBeenCalledTimes(1);
+        expect(controller.getState().tabs).toHaveLength(2);
     });
 
     it('closing the window asks about each unsaved tab, then clears the draft', async () => {

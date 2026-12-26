@@ -61,6 +61,14 @@ export function createDocumentController(deps) {
     let active = docs[0];
     let draftTimer = null;
     let recent = [];
+    // Opens and pastes still reading a file or the clipboard. Closing the window waits for
+    // them, since each may be about to add an unsaved tab that must be asked about too.
+    const operations = new Set();
+    const track = (promise) => {
+        operations.add(promise);
+        promise.finally(() => operations.delete(promise)).catch(() => {});
+        return promise;
+    };
 
     const nameOf = (doc) => (doc.path ? basename(doc.path) : 'Untitled');
     const dirtyOf = (doc) => doc.savedContent !== null && doc.content !== doc.savedContent;
@@ -176,8 +184,17 @@ export function createDocumentController(deps) {
         return doc.path ? writeTo(doc, doc.path) : saveAs(doc);
     }
 
+    /** Shows the tab that already has `path` open, if there is one. */
+    function showOpen(path) {
+        const existing = docs.find((d) => d.path === path);
+        if (!existing) return false;
+        if (existing !== active) activate(existing);
+        return true;
+    }
+
     /** Opens the file in a tab, or shows the tab it is already in. */
-    async function openPath(path) {
+    const openPath = (path) => track(openPathNow(path));
+    async function openPathNow(path) {
         if (isDefinitionImage(path)) {
             // The definition inside an exported image opens as a new, unsaved diagram.
             let definition;
@@ -190,11 +207,7 @@ export function createDocumentController(deps) {
             await addTab(null, definition, '');
             return { ok: true, ...snapshot() };
         }
-        const existing = docs.find((d) => d.path === path);
-        if (existing) {
-            if (existing !== active) activate(existing);
-            return { ok: true, ...snapshot() };
-        }
+        if (showOpen(path)) return { ok: true, ...snapshot() };
         let content;
         try {
             content = await readDiagramFile(path);
@@ -203,6 +216,8 @@ export function createDocumentController(deps) {
             await showError(error instanceof FileError ? error.message : 'Open failed.');
             return { ok: false };
         }
+        // another open of the same file may have finished while this one was reading it
+        if (showOpen(path)) return { ok: true, ...snapshot() };
         await addTab(path, content, content);
         await refreshRecent(() => addRecent(files.recent, path));
         return { ok: true, ...snapshot() };
@@ -227,6 +242,31 @@ export function createDocumentController(deps) {
             publishState();
         }
         await flushDraft();
+        return { ok: true, ...snapshot() };
+    }
+
+    /**
+     * Starts a new unsaved diagram from the clipboard: an image exported from Diagrammable
+     * (its embedded definition), or text, such as alt text copied from a document.
+     */
+    async function pasteDefinition() {
+        let clip;
+        try {
+            clip = (await deps.readClipboard?.()) ?? {};
+        } catch {
+            clip = {};
+        }
+        let definition = clip.png ? definitionFromPng(clip.png) : null;
+        if (definition === null) definition = definitionFromText(clip.text);
+        if (definition === null) {
+            await showError(
+                clip.png
+                    ? 'The image on the clipboard has no diagram definition in it. Only images exported from Diagrammable carry one.'
+                    : 'There is no diagram text on the clipboard.'
+            );
+            return { ok: false };
+        }
+        await addTab(null, definition, '');
         return { ok: true, ...snapshot() };
     }
 
@@ -293,30 +333,8 @@ export function createDocumentController(deps) {
             return openPath(result.filePaths[0]);
         },
 
-        /**
-         * Starts a new unsaved diagram from the clipboard: an image exported from Diagrammable
-         * (its embedded definition), or text, such as alt text copied from a document.
-         */
-        async pasteDefinition() {
-            let clip;
-            try {
-                clip = (await deps.readClipboard?.()) ?? {};
-            } catch {
-                clip = {};
-            }
-            let definition = clip.png ? definitionFromPng(clip.png) : null;
-            if (definition === null) definition = definitionFromText(clip.text);
-            if (definition === null) {
-                await showError(
-                    clip.png
-                        ? 'The image on the clipboard has no diagram definition in it. Only images exported from Diagrammable carry one.'
-                        : 'There is no diagram text on the clipboard.'
-                );
-                return { ok: false };
-            }
-            await addTab(null, definition, '');
-            return { ok: true, ...snapshot() };
-        },
+        /** Starts a new unsaved diagram from what is on the clipboard. */
+        pasteDefinition: () => track(pasteDefinition()),
 
         /** Only paths from the app's own recent list can be opened this way. */
         async openRecent(path) {
@@ -365,9 +383,18 @@ export function createDocumentController(deps) {
 
         /** For the window close button and Quit. Resolves true when the window may close. */
         async confirmClose() {
-            for (const doc of docs.filter(dirtyOf)) {
-                if (!docs.includes(doc)) continue; // closed while an earlier prompt was open
+            // Ask about every unsaved tab, including any that an open or paste still under way
+            // adds, or that turns up while an earlier prompt is open.
+            const asked = new Set();
+            for (;;) {
+                if (operations.size > 0) {
+                    await Promise.allSettled([...operations]);
+                    continue;
+                }
+                const doc = docs.find((d) => dirtyOf(d) && !asked.has(d));
+                if (!doc) break;
                 if (!(await confirmDiscard(doc))) return false;
+                asked.add(doc);
             }
             clearTimeout(draftTimer);
             await clearDraft(files.draft);
