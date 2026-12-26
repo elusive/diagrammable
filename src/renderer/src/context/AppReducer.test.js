@@ -89,17 +89,26 @@ describe('diagram type names', () => {
     it('LOAD_DOCUMENT replaces the code, detects the type and clears the example selection', () => {
         const next = AppReducer(
             { ...initial, selected: 3 },
-            { type: ActionType.LOAD_DOCUMENT, payload: 'sequenceDiagram\nA->>B: hi\n' }
+            {
+                type: ActionType.LOAD_DOCUMENT,
+                payload: { content: 'sequenceDiagram\nA->>B: hi\n', id: 7 },
+            }
         );
         expect(next.code).toEqual(['sequenceDiagram', 'A->>B: hi', '']);
         expect(next.type).toBe(DiagramType.SEQUENCE_DIAGRAM);
         expect(next.selected).toBeUndefined();
+        expect(next.codeDocId).toBe(7);
     });
 
     it('LOAD_DOCUMENT keeps the type for unknown diagrams and ignores non-text payloads', () => {
-        const next = AppReducer(initial, { type: ActionType.LOAD_DOCUMENT, payload: 'mindmap' });
+        const next = AppReducer(initial, {
+            type: ActionType.LOAD_DOCUMENT,
+            payload: { content: 'mindmap', id: 2 },
+        });
         expect(next.type).toBe(initial.type);
-        expect(AppReducer(initial, { type: ActionType.LOAD_DOCUMENT, payload: 5 })).toBe(initial);
+        expect(
+            AppReducer(initial, { type: ActionType.LOAD_DOCUMENT, payload: { content: 5 } })
+        ).toBe(initial);
     });
 
     it('SET_DOCUMENT stores the file state', () => {

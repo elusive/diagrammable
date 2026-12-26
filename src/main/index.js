@@ -95,7 +95,7 @@ function registerDocumentHandlers() {
     handle(Channels.DOC_CLOSE_TAB, (id) => documents.closeTab(id));
     handle(Channels.DOC_SAVE, () => documents.save());
     handle(Channels.DOC_SAVE_AS, () => documents.saveAs());
-    handle(Channels.DOC_SYNC, (content) => documents.sync(content));
+    handle(Channels.DOC_SYNC, (content, id) => documents.sync(content, id));
     handle(Channels.DOC_GET_STATE, () => documents.getState());
     handle(Channels.DOC_GET_RECENT, () => documents.getRecent());
     handle(Channels.DOC_GET_DRAFT, () => documents.getDraft());

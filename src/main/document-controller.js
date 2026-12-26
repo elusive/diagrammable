@@ -135,7 +135,8 @@ export function createDocumentController(deps) {
             cancelId: 2,
         });
         if (response === 2) return false;
-        if (response === 0) return (await save()).ok;
+        // Save the document being closed, not whichever tab is active by now.
+        if (response === 0) return (await save(doc)).ok;
         return true;
     }
 
@@ -154,18 +155,25 @@ export function createDocumentController(deps) {
         return { ok: true, ...snapshot() };
     }
 
-    async function saveAs() {
-        const doc = active;
+    async function saveAs(doc) {
         const result = await dialog.showSaveDialog({
             defaultPath: doc.path ?? deps.defaultName,
             filters: FILTERS,
         });
         if (result.canceled || !result.filePath) return { ok: false, canceled: true };
-        return writeTo(doc, withDefaultExtension(result.filePath));
+        const path = withDefaultExtension(result.filePath);
+        // One file, one tab: two tabs sharing a path would overwrite each other's work.
+        if (docs.some((d) => d !== doc && d.path === path)) {
+            await showError(
+                `${basename(path)} is already open in another tab. Close that tab first, or choose a different name.`
+            );
+            return { ok: false };
+        }
+        return writeTo(doc, path);
     }
 
-    async function save() {
-        return active.path ? writeTo(active, active.path) : saveAs();
+    async function save(doc) {
+        return doc.path ? writeTo(doc, doc.path) : saveAs(doc);
     }
 
     /** Opens the file in a tab, or shows the tab it is already in. */
@@ -204,6 +212,8 @@ export function createDocumentController(deps) {
         const doc = docs.find((d) => d.id === id);
         if (!doc) return { ok: false };
         if (!(await confirmDiscard(doc))) return { ok: false, canceled: true };
+        // another close request may have removed it while the prompt was open
+        if (!docs.includes(doc)) return { ok: false };
         const index = docs.indexOf(doc);
         docs.splice(index, 1);
         if (docs.length === 0) {
@@ -237,8 +247,8 @@ export function createDocumentController(deps) {
 
         getState: snapshot,
         getRecent: () => recent,
-        save,
-        saveAs,
+        save: () => save(active),
+        saveAs: () => saveAs(active),
         closeTab,
         nextTab: () => switchBy(1),
         previousTab: () => switchBy(-1),
@@ -251,11 +261,18 @@ export function createDocumentController(deps) {
             return { ok: true, ...snapshot() };
         },
 
-        /** The renderer reports what the active tab's editor holds. The first report is the baseline. */
-        sync(content) {
+        /**
+         * The renderer reports what the editor holds for one tab. The first report for a tab is
+         * its baseline. `id` says which tab the text belongs to, so a report that arrives after
+         * the user has switched tabs cannot land in the wrong one; without an id (the very first
+         * report, before the renderer knows its tab) it is the active tab's.
+         */
+        sync(content, id) {
             if (typeof content !== 'string') return;
-            active.content = content;
-            if (active.savedContent === null) active.savedContent = content;
+            const doc = id == null ? active : docs.find((d) => d.id === id);
+            if (!doc) return; // that tab was closed
+            doc.content = content;
+            if (doc.savedContent === null) doc.savedContent = content;
             publishState();
             scheduleDraft();
         },
@@ -349,6 +366,7 @@ export function createDocumentController(deps) {
         /** For the window close button and Quit. Resolves true when the window may close. */
         async confirmClose() {
             for (const doc of docs.filter(dirtyOf)) {
+                if (!docs.includes(doc)) continue; // closed while an earlier prompt was open
                 if (!(await confirmDiscard(doc))) return false;
             }
             clearTimeout(draftTimer);

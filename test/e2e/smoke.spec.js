@@ -277,6 +277,19 @@ test('tabs keep each diagram separate and can be switched and closed', async () 
     await tablist.getByRole('tab', { name: 'copy.mmd' }).click();
     expect(await editorText()).toContain('Bob-->>Alice: Hi');
 
+    // arrow keys move through the tabs, one at a time, and focus follows
+    const labels = tabs;
+    const total = await labels.count();
+    await labels.nth(0).click();
+    await labels.nth(0).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(labels.nth(1)).toBeFocused();
+    await expect(labels.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowRight');
+    await expect(labels.nth(2 % total)).toBeFocused();
+    await expect(labels.nth(2 % total)).toHaveAttribute('aria-selected', 'true');
+    await tablist.getByRole('tab', { name: 'copy.mmd' }).click();
+
     // closing a tab removes it
     await page.getByRole('button', { name: 'Close copy.mmd' }).click();
     await expect(tabs).toHaveCount(before);
